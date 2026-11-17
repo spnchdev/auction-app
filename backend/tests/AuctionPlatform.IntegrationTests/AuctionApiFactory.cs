@@ -14,11 +14,21 @@ public sealed class AuctionApiFactory : WebApplicationFactory<Program>, IAsyncLi
         .WithPassword("auction_test_pwd")
         .Build();
 
+    private readonly string _uploadsTempPath = Path.Combine(
+        Path.GetTempPath(),
+        $"auction_uploads_test_{Guid.NewGuid():N}");
+
     public async Task InitializeAsync()
         => await _postgres.StartAsync();
 
     public new async Task DisposeAsync()
-        => await _postgres.DisposeAsync();
+    {
+        if (Directory.Exists(_uploadsTempPath))
+        {
+            Directory.Delete(_uploadsTempPath, recursive: true);
+        }
+        await _postgres.DisposeAsync();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -31,7 +41,8 @@ public sealed class AuctionApiFactory : WebApplicationFactory<Program>, IAsyncLi
                 ["Jwt:Secret"] = "INTEGRATION_TEST_SECRET_KEY_AT_LEAST_32_CHARS_2026",
                 ["Jwt:Issuer"] = "AuctionPlatform",
                 ["Jwt:Audience"] = "AuctionPlatformClients",
-                ["RabbitMq:HostName"] = "localhost"
+                ["RabbitMq:HostName"] = "localhost",
+                ["Uploads:RootPath"] = _uploadsTempPath
             });
         });
     }
