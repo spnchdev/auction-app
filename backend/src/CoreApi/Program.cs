@@ -2,12 +2,15 @@ using BuildingBlocks.Contracts.Events;
 using BuildingBlocks.Infrastructure.Extensions;
 using BuildingBlocks.Infrastructure.Messaging;
 using BuildingBlocks.Infrastructure.Options;
+using Catalog.Infrastructure;
+using Catalog.Infrastructure.Persistence;
 using CoreApi.Middleware;
 using Identity.Infrastructure;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.FileProviders;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +23,7 @@ builder.Services.AddSingleton<IEventBus, RabbitMqEventBus>();
 
 builder.Services.AddSharedJwtAuthentication(builder.Configuration);
 builder.Services.AddIdentityModule(builder.Configuration);
+builder.Services.AddCatalogModule(builder.Configuration);
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:4200"];
@@ -46,16 +50,42 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
     await identityDb.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {IdentityDbContext.SchemaName};");
-    var creator = identityDb.GetService<IRelationalDatabaseCreator>();
+    var identityCreator = identityDb.GetService<IRelationalDatabaseCreator>();
     try
     {
-        await creator.CreateTablesAsync();
+        await identityCreator.CreateTablesAsync();
     }
     catch
     {
         // Tables already exist from an earlier startup.
     }
+
+    var catalogDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+    await catalogDb.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {CatalogDbContext.SchemaName};");
+    var catalogCreator = catalogDb.GetService<IRelationalDatabaseCreator>();
+    try
+    {
+        await catalogCreator.CreateTablesAsync();
+    }
+    catch
+    {
+        // Tables already exist from an earlier startup.
+    }
+
+    await CatalogSeeder.SeedCategoriesAsync(catalogDb);
 }
+
+var configuredUploadsRoot = app.Configuration["Uploads:RootPath"];
+var uploadsRoot = string.IsNullOrWhiteSpace(configuredUploadsRoot)
+    ? Path.Combine(app.Environment.ContentRootPath, "uploads")
+    : configuredUploadsRoot;
+Directory.CreateDirectory(uploadsRoot);
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsRoot),
+    RequestPath = "/uploads"
+});
 
 app.UseExceptionHandler();
 
