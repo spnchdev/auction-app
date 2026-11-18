@@ -19,7 +19,12 @@ public sealed class AuctionApiFactory : WebApplicationFactory<Program>, IAsyncLi
         $"auction_uploads_test_{Guid.NewGuid():N}");
 
     public async Task InitializeAsync()
-        => await _postgres.StartAsync();
+    {
+        await _postgres.StartAsync();
+        Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", _postgres.GetConnectionString());
+        Environment.SetEnvironmentVariable("Jwt__Secret", "INTEGRATION_TEST_SECRET_KEY_AT_LEAST_32_CHARS_2026");
+        Environment.SetEnvironmentVariable("Uploads__RootPath", _uploadsTempPath);
+    }
 
     public new async Task DisposeAsync()
     {

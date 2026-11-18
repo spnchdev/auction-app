@@ -6,7 +6,8 @@ using Identity.Contracts;
 
 namespace AuctionPlatform.IntegrationTests;
 
-public sealed class IdentityEndpointsTests : IClassFixture<AuctionApiFactory>
+[Collection(IntegrationTestCollection.Name)]
+public sealed class IdentityEndpointsTests
 {
     private readonly HttpClient _client;
 

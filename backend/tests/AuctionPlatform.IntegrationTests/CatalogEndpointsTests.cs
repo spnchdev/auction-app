@@ -8,7 +8,8 @@ using Identity.Contracts;
 
 namespace AuctionPlatform.IntegrationTests;
 
-public sealed class CatalogEndpointsTests : IClassFixture<AuctionApiFactory>
+[Collection(IntegrationTestCollection.Name)]
+public sealed class CatalogEndpointsTests
 {
     private readonly AuctionApiFactory _factory;
 
