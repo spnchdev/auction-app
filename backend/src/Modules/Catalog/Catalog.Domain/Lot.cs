@@ -130,6 +130,33 @@ public sealed class Lot : Entity
         Status = LotStatus.Sold;
     }
 
+    public void ApplyBid(
+        Guid winnerId,
+        decimal newPrice,
+        int bidsIncrement,
+        DateTimeOffset? newEndsAt,
+        DateTimeOffset now)
+    {
+        CurrentWinnerId = winnerId;
+        CurrentPrice = newPrice;
+        BidsCount += bidsIncrement;
+        if (newEndsAt.HasValue)
+        {
+            EndsAt = newEndsAt.Value;
+        }
+        RecalculatePopularityScore(now);
+    }
+
+    public void MarkSoldByBuyNow(Guid buyerId, decimal buyNowPrice, DateTimeOffset now)
+    {
+        CurrentWinnerId = buyerId;
+        CurrentPrice = buyNowPrice;
+        BidsCount++;
+        Status = LotStatus.Sold;
+        EndsAt = now;
+        RecalculatePopularityScore(now);
+    }
+
     public void MarkUnsold()
     {
         Status = LotStatus.Unsold;

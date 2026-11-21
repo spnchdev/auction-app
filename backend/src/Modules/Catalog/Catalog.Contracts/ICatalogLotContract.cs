@@ -9,6 +9,20 @@ public interface ICatalogLotContract
     Task<IReadOnlyDictionary<Guid, LotSnapshotDto>> GetLotSnapshotsAsync(
         IReadOnlyCollection<Guid> lotIds,
         CancellationToken ct = default);
+    Task<LotSnapshotDto> UpdateLotForBidAsync(
+        Guid lotId,
+        uint expectedVersion,
+        Guid newWinnerId,
+        decimal newPrice,
+        int bidsIncrement,
+        DateTimeOffset? newEndsAt,
+        CancellationToken ct = default);
+    Task<LotSnapshotDto> MarkLotSoldByBuyNowAsync(
+        Guid lotId,
+        uint expectedVersion,
+        Guid buyerId,
+        decimal buyNowPrice,
+        CancellationToken ct = default);
 }
 
 public sealed record LotSnapshotDto(
