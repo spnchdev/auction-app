@@ -20,6 +20,12 @@
     <Project Path="src/Modules/Catalog/Catalog.Application/Catalog.Application.csproj" />
     <Project Path="src/Modules/Catalog/Catalog.Infrastructure/Catalog.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Bidding/">
+    <Project Path="src/Modules/Bidding/Bidding.Domain/Bidding.Domain.csproj" />
+    <Project Path="src/Modules/Bidding/Bidding.Contracts/Bidding.Contracts.csproj" />
+    <Project Path="src/Modules/Bidding/Bidding.Application/Bidding.Application.csproj" />
+    <Project Path="src/Modules/Bidding/Bidding.Infrastructure/Bidding.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AuctionPlatform.UnitTests/AuctionPlatform.UnitTests.csproj" />
     <Project Path="tests/AuctionPlatform.IntegrationTests/AuctionPlatform.IntegrationTests.csproj" />
