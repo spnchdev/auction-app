@@ -26,6 +26,12 @@
     <Project Path="src/Modules/Bidding/Bidding.Application/Bidding.Application.csproj" />
     <Project Path="src/Modules/Bidding/Bidding.Infrastructure/Bidding.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Billing/">
+    <Project Path="src/Modules/Billing/Billing.Domain/Billing.Domain.csproj" />
+    <Project Path="src/Modules/Billing/Billing.Contracts/Billing.Contracts.csproj" />
+    <Project Path="src/Modules/Billing/Billing.Application/Billing.Application.csproj" />
+    <Project Path="src/Modules/Billing/Billing.Infrastructure/Billing.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AuctionPlatform.UnitTests/AuctionPlatform.UnitTests.csproj" />
     <Project Path="tests/AuctionPlatform.IntegrationTests/AuctionPlatform.IntegrationTests.csproj" />
