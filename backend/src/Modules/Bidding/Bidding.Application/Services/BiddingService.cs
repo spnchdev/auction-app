@@ -1,6 +1,7 @@
 using Bidding.Application.Abstractions;
 using Bidding.Contracts;
 using Bidding.Domain;
+using Billing.Contracts;
 using BuildingBlocks.Contracts.Events;
 using BuildingBlocks.Domain;
 using Catalog.Contracts;
@@ -17,6 +18,7 @@ public sealed class BiddingService
     private readonly IBiddingRepository _repository;
     private readonly ICatalogLotContract _catalog;
     private readonly IWalletHoldService _walletHold;
+    private readonly IBillingInvoiceContract _billing;
     private readonly IEventBus _eventBus;
     private readonly IValidator<PlaceBidRequest> _bidValidator;
     private readonly IValidator<PlaceProxyBidRequest> _proxyValidator;
@@ -26,6 +28,7 @@ public sealed class BiddingService
         IBiddingRepository repository,
         ICatalogLotContract catalog,
         IWalletHoldService walletHold,
+        IBillingInvoiceContract billing,
         IEventBus eventBus,
         IValidator<PlaceBidRequest> bidValidator,
         IValidator<PlaceProxyBidRequest> proxyValidator,
@@ -34,6 +37,7 @@ public sealed class BiddingService
         _repository = repository;
         _catalog = catalog;
         _walletHold = walletHold;
+        _billing = billing;
         _eventBus = eventBus;
         _bidValidator = bidValidator;
         _proxyValidator = proxyValidator;
@@ -304,6 +308,14 @@ public sealed class BiddingService
             await _walletHold.ReleaseFundsAsync(buyerId, previousLeaderHold - buyNowPrice, lotId, ct);
         }
 
+        var invoice = await _billing.CreateInvoiceForSoldLotAsync(
+            soldLot.Id,
+            soldLot.Title,
+            buyerId,
+            soldLot.SellerId,
+            buyNowPrice,
+            ct);
+
         var winnerMasked = await _walletHold.GetMaskedUserNameAsync(buyerId, ct);
         await _eventBus.PublishAsync("auction.ended", new AuctionEndedEvent
         {
@@ -317,7 +329,7 @@ public sealed class BiddingService
             OccurredAtUtc = now
         }, ct);
 
-        return new BuyNowResponse(lotId, "Sold", buyNowPrice, null);
+        return new BuyNowResponse(lotId, "Sold", buyNowPrice, invoice.InvoiceId);
     }
 
     public async Task<IReadOnlyList<BidHistoryItemDto>> GetBidHistoryAsync(

@@ -3,6 +3,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Application\BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\Catalog\Catalog.Contracts\Catalog.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\Identity.Contracts\Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Billing\Billing.Contracts\Billing.Contracts.csproj" />
     <ProjectReference Include="..\Bidding.Domain\Bidding.Domain.csproj" />
     <ProjectReference Include="..\Bidding.Contracts\Bidding.Contracts.csproj" />
   </ItemGroup>
