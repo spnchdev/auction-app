@@ -1,5 +1,7 @@
 using Bidding.Infrastructure;
 using Bidding.Infrastructure.Persistence;
+using Billing.Infrastructure;
+using Billing.Infrastructure.Persistence;
 using BuildingBlocks.Contracts.Events;
 using BuildingBlocks.Infrastructure.Extensions;
 using BuildingBlocks.Infrastructure.Messaging;
@@ -27,6 +29,7 @@ builder.Services.AddSharedJwtAuthentication(builder.Configuration);
 builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
 builder.Services.AddBiddingModule(builder.Configuration);
+builder.Services.AddBillingModule(builder.Configuration);
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:4200"];
@@ -83,6 +86,18 @@ await using (var scope = app.Services.CreateAsyncScope())
     try
     {
         await biddingCreator.CreateTablesAsync();
+    }
+    catch
+    {
+        // Tables already exist from an earlier startup.
+    }
+
+    var billingDb = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
+    await billingDb.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {BillingDbContext.SchemaName};");
+    var billingCreator = billingDb.GetService<IRelationalDatabaseCreator>();
+    try
+    {
+        await billingCreator.CreateTablesAsync();
     }
     catch
     {
