@@ -1,0 +1,190 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { InvoiceSummaryDto } from '../../core/models/api.models';
+import { ApiService } from '../../core/services/api.service';
+import { ToastService } from '../../core/services/toast.service';
+
+@Component({
+  selector: 'app-invoices',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
+  template: `
+    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <div class="mb-6 border-b border-stone-200 pb-4">
+        <h1 class="font-display text-3xl font-semibold text-stone-950">
+          {{ 'invoices.title' | translate }}
+        </h1>
+      </div>
+
+      @if (loading()) {
+        <div class="py-12 text-center text-sm text-stone-500">{{ 'common.loading' | translate }}</div>
+      } @else if (invoices().length === 0) {
+        <div class="rounded-lg border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
+          {{ 'invoices.empty' | translate }}
+        </div>
+      } @else {
+        <div class="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+          <table class="w-full text-left text-sm">
+            <thead class="border-b border-stone-200 bg-stone-100 text-xs uppercase tracking-wider text-stone-600">
+              <tr>
+                <th class="px-4 py-3">{{ 'invoices.number' | translate }}</th>
+                <th class="px-4 py-3">{{ 'invoices.lot' | translate }}</th>
+                <th class="px-4 py-3">{{ 'invoices.role' | translate }}</th>
+                <th class="px-4 py-3">{{ 'invoices.finalBid' | translate }}</th>
+                <th class="px-4 py-3">{{ 'invoices.fee' | translate }}</th>
+                <th class="px-4 py-3">{{ 'invoices.total' | translate }}</th>
+                <th class="px-4 py-3">{{ 'invoices.status' | translate }}</th>
+                <th class="px-4 py-3 text-right">{{ 'invoices.actions' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              @for (inv of invoices(); track inv.id) {
+                <tr>
+                  <td class="px-4 py-3 font-mono text-xs font-semibold text-stone-800">{{ inv.invoiceNumber }}</td>
+                  <td class="px-4 py-3 font-medium text-stone-950">{{ inv.lotTitle }}</td>
+                  <td class="px-4 py-3 text-xs text-stone-600">{{ inv.role }}</td>
+                  <td class="px-4 py-3 font-mono tabular-nums">\${{ inv.finalBidAmount | number: '1.2-2' }}</td>
+                  <td class="px-4 py-3 font-mono text-stone-600 tabular-nums">\${{ inv.platformFee | number: '1.2-2' }}</td>
+                  <td class="px-4 py-3 font-mono font-semibold tabular-nums">\${{ inv.totalAmount | number: '1.2-2' }}</td>
+                  <td class="px-4 py-3">
+                    <span class="rounded border px-2 py-0.5 text-xs font-semibold" [class]="statusClass(inv.status)">
+                      {{ inv.status }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    @if (inv.role === 'Buyer' && inv.status === 'Unpaid') {
+                      <a
+                        [routerLink]="['/invoices', inv.id, 'pay']"
+                        class="inline-block rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                      >
+                        {{ 'invoices.payNow' | translate }}
+                      </a>
+                    } @else if (inv.role === 'Seller' && inv.status === 'PaidInEscrow') {
+                      <button
+                        type="button"
+                        (click)="shippingInvoiceId.set(inv.id)"
+                        class="rounded bg-stone-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                      >
+                        {{ 'invoices.shipItem' | translate }}
+                      </button>
+                    } @else if (inv.role === 'Buyer' && inv.status === 'Shipped') {
+                      <button
+                        type="button"
+                        (click)="confirmDelivery(inv.id)"
+                        class="rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                      >
+                        {{ 'invoices.confirmDelivery' | translate }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (shippingInvoiceId(); as targetId) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 px-4">
+          <div class="w-full max-w-md rounded-lg border border-stone-200 bg-white p-6">
+            <h2 class="font-display mb-4 text-xl font-semibold text-stone-950">
+              {{ 'invoices.shipItem' | translate }}
+            </h2>
+            <div class="space-y-3">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-stone-600">{{ 'invoices.carrier' | translate }}</label>
+                <input
+                  type="text"
+                  [(ngModel)]="carrier"
+                  class="w-full rounded border border-stone-300 px-3 py-2 text-sm focus:border-emerald-800 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-stone-600">{{ 'invoices.tracking' | translate }}</label>
+                <input
+                  type="text"
+                  [(ngModel)]="trackingNumber"
+                  class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm focus:border-emerald-800 focus:outline-none"
+                />
+              </div>
+            </div>
+            <div class="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                (click)="shippingInvoiceId.set(null)"
+                class="rounded border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-800"
+              >
+                {{ 'create.cancel' | translate }}
+              </button>
+              <button
+                type="button"
+                (click)="submitShipment(targetId)"
+                class="rounded bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+              >
+                {{ 'invoices.submitShip' | translate }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  `
+})
+export class InvoicesComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nService);
+
+  readonly invoices = signal<InvoiceSummaryDto[]>([]);
+  readonly loading = signal(true);
+  readonly shippingInvoiceId = signal<string | null>(null);
+
+  carrier = 'Nova Poshta';
+  trackingNumber = '';
+
+  ngOnInit(): void {
+    this.loadInvoices();
+  }
+
+  submitShipment(invoiceId: string): void {
+    if (!this.carrier.trim() || !this.trackingNumber.trim()) return;
+    this.api.shipInvoice(invoiceId, this.carrier, this.trackingNumber).subscribe(() => {
+      this.shippingInvoiceId.set(null);
+      this.trackingNumber = '';
+      this.loadInvoices();
+    });
+  }
+
+  confirmDelivery(invoiceId: string): void {
+    this.api.confirmDelivery(invoiceId).subscribe(() => {
+      this.toast.show(this.i18n.t('toast.deliveryConfirmed'), 'success');
+      this.loadInvoices();
+    });
+  }
+
+  statusClass(status: InvoiceSummaryDto['status']): string {
+    switch (status) {
+      case 'PaidInEscrow':
+      case 'Completed':
+        return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+      case 'Shipped':
+        return 'border-amber-200 bg-amber-50 text-amber-900';
+      default:
+        return 'border-red-200 bg-red-50 text-red-800';
+    }
+  }
+
+  private loadInvoices(): void {
+    this.api.getInvoices().subscribe({
+      next: (list) => {
+        this.invoices.set(list);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false)
+    });
+  }
+}
