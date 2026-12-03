@@ -33,6 +33,92 @@ services:
       timeout: 5s
       retries: 10
 
+  core-api:
+    build:
+      context: ./backend
+      dockerfile: src/CoreApi/Dockerfile
+    container_name: auction-core-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-auction_db};Username=${POSTGRES_USER:-auction};Password=${POSTGRES_PASSWORD:-auction_dev_pwd}
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__UserName: ${RABBITMQ_USER:-auction}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-auction_dev_pwd}
+      Jwt__Secret: ${JWT_SECRET:-CHANGE_ME_SUPER_SECRET_KEY_AT_LEAST_32_CHARS_LONG_2026}
+      Jwt__Issuer: ${JWT_ISSUER:-AuctionPlatform}
+      Jwt__Audience: ${JWT_AUDIENCE:-AuctionPlatformClients}
+      PaymentGateway__WebhookSecret: ${PAYMENT_WEBHOOK_SECRET:-DEV_WEBHOOK_HMAC_SECRET_2026}
+      Cors__AllowedOrigins__0: http://localhost:4200
+    ports:
+      - "5000:5000"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  notification-service:
+    build:
+      context: ./backend
+      dockerfile: src/NotificationService/Dockerfile
+    container_name: auction-notification-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__UserName: ${RABBITMQ_USER:-auction}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-auction_dev_pwd}
+      Jwt__Secret: ${JWT_SECRET:-CHANGE_ME_SUPER_SECRET_KEY_AT_LEAST_32_CHARS_LONG_2026}
+      Jwt__Issuer: ${JWT_ISSUER:-AuctionPlatform}
+      Jwt__Audience: ${JWT_AUDIENCE:-AuctionPlatformClients}
+      Cors__AllowedOrigins__0: http://localhost:4200
+    ports:
+      - "5001:5001"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  auction-worker:
+    build:
+      context: ./backend
+      dockerfile: src/AuctionWorker/Dockerfile
+    container_name: auction-worker
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-auction_db};Username=${POSTGRES_USER:-auction};Password=${POSTGRES_PASSWORD:-auction_dev_pwd}
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__UserName: ${RABBITMQ_USER:-auction}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-auction_dev_pwd}
+      Jwt__Secret: ${JWT_SECRET:-CHANGE_ME_SUPER_SECRET_KEY_AT_LEAST_32_CHARS_LONG_2026}
+      Jwt__Issuer: ${JWT_ISSUER:-AuctionPlatform}
+      Jwt__Audience: ${JWT_AUDIENCE:-AuctionPlatformClients}
+      PaymentGateway__WebhookSecret: ${PAYMENT_WEBHOOK_SECRET:-DEV_WEBHOOK_HMAC_SECRET_2026}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      core-api:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: auction-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      core-api:
+        condition: service_started
+      notification-service:
+        condition: service_started
+
 volumes:
   postgres_data:
   rabbitmq_data:
+  uploads_data:
