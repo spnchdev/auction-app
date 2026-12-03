@@ -9,6 +9,7 @@ using BuildingBlocks.Infrastructure.Options;
 using Catalog.Infrastructure;
 using Catalog.Infrastructure.Persistence;
 using CoreApi.Middleware;
+using CoreApi.Seeding;
 using Identity.Infrastructure;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -102,6 +103,11 @@ await using (var scope = app.Services.CreateAsyncScope())
     catch
     {
         // Tables already exist from an earlier startup.
+    }
+
+    if (app.Environment.IsDevelopment())
+    {
+        await DevelopmentDataSeeder.SeedAsync(scope.ServiceProvider);
     }
 }
 
