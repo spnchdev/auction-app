@@ -59,7 +59,7 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                   {{ categoryName(item) }}
                 </span>
                 <span class="rounded border border-stone-200 bg-stone-50 px-2.5 py-0.5 font-medium text-stone-700">
-                  {{ 'lot.condition' | translate }}: {{ item.itemCondition }}
+                  {{ 'lot.condition' | translate }}: {{ ('condition.' + item.itemCondition) | translate }}
                 </span>
                 <span class="rounded border border-stone-200 bg-stone-50 px-2.5 py-0.5 font-mono text-stone-600 tabular-nums">
                   {{ item.viewsCount }} {{ 'lot.viewsCount' | translate }}
@@ -101,7 +101,7 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                       [class]="signalr.connected() ? 'bg-emerald-600' : 'bg-stone-400'"
                     ></span>
                     <span class="font-mono text-xs font-semibold uppercase tracking-wider text-stone-700">
-                      {{ item.status === 'Active' ? ('lot.live' | translate) : item.status }}
+                      {{ item.status === 'Active' ? ('lot.live' | translate) : (('status.' + item.status) | translate) }}
                     </span>
                   </div>
                   <app-countdown [endsAt]="item.endsAt" />
@@ -242,6 +242,7 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                           <th class="pb-2 font-semibold">{{ 'lot.bidder' | translate }}</th>
                           <th class="pb-2 font-semibold">{{ 'lot.amount' | translate }}</th>
                           <th class="pb-2 font-semibold">{{ 'lot.type' | translate }}</th>
+                          <th class="pb-2 text-right font-semibold">{{ 'lot.time' | translate }}</th>
                         </tr>
                       </thead>
                       <tbody class="divide-y divide-stone-100">
@@ -258,6 +259,9 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                               >
                                 {{ (b.isAutoBid ? 'lot.auto' : 'lot.manual') | translate }}
                               </span>
+                            </td>
+                            <td class="py-2 text-right font-mono text-stone-500 tabular-nums">
+                              {{ b.createdAt | date: 'shortTime' }}
                             </td>
                           </tr>
                         }
@@ -298,12 +302,20 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
   private lotId = '';
 
   ngOnInit(): void {
-    this.lotId = this.route.snapshot.paramMap.get('id') ?? '';
-    this.loadLot();
-    this.loadHistory();
-    void this.signalr.joinLot(this.lotId, () => {
-      this.loadLot();
+    this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe((params) => {
+      const nextId = params.get('id') ?? '';
+      if (this.lotId && this.lotId !== nextId) {
+        void this.signalr.leaveLot(this.lotId);
+      }
+      this.lotId = nextId;
+      this.selectedImageUrl.set(null);
+      this.loading.set(true);
+      this.loadLot(true);
       this.loadHistory();
+      void this.signalr.joinLot(this.lotId, () => {
+        this.loadLot(false);
+        this.loadHistory();
+      });
     });
 
     this.signalr.bidPlaced$.pipe(takeUntil(this.destroy$)).subscribe((evt) => {
@@ -324,9 +336,15 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
       this.loadHistory();
     });
 
+    this.signalr.auctionExtended$.pipe(takeUntil(this.destroy$)).subscribe((evt) => {
+      if (evt.lotId !== this.lotId) return;
+      this.lot.update((curr) => (curr ? { ...curr, endsAt: evt.newEndsAt } : curr));
+      this.toast.show(this.i18n.t('toast.auctionExtended'), 'warning');
+    });
+
     this.signalr.auctionEnded$.pipe(takeUntil(this.destroy$)).subscribe((evt) => {
       if (evt.lotId !== this.lotId) return;
-      this.loadLot();
+      this.loadLot(false);
     });
   }
 
@@ -348,7 +366,7 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
       next: () => {
         this.toast.show(this.i18n.t('toast.bidPlaced'), 'success');
         this.auth.refreshProfile().subscribe();
-        this.loadLot();
+        this.loadLot(false);
         this.loadHistory();
         this.submitting.set(false);
       },
@@ -366,7 +384,7 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
       next: () => {
         this.toast.show(this.i18n.t('toast.proxySet'), 'success');
         this.auth.refreshProfile().subscribe();
-        this.loadLot();
+        this.loadLot(false);
         this.loadHistory();
         this.submitting.set(false);
       },
@@ -386,7 +404,7 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
         if (res.invoiceId) {
           void this.router.navigate(['/invoices', res.invoiceId, 'pay']);
         } else {
-          this.loadLot();
+          this.loadLot(false);
         }
       },
       error: (err: HttpErrorResponse) => this.handleBidError(err)
@@ -409,8 +427,8 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
     return path.startsWith('http') ? path : `${environment.uploadsBaseUrl}${path}`;
   }
 
-  private loadLot(): void {
-    this.api.getLotById(this.lotId).subscribe({
+  private loadLot(trackView: boolean): void {
+    this.api.getLotById(this.lotId, trackView).subscribe({
       next: (data) => {
         this.lot.set(data);
         if (!this.selectedImageUrl() && data.images.length > 0) {
@@ -435,7 +453,7 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
     if (err.status === 409) {
       const price = problem?.currentPrice ?? this.lot()?.currentPrice ?? 0;
       this.conflictBanner.set(this.i18n.t('lot.conflictBanner', { price: `$${price.toFixed(2)}` }));
-      this.loadLot();
+      this.loadLot(false);
       this.loadHistory();
     } else {
       this.errorMessage.set(problem?.detail || this.i18n.t('common.errorGeneric'));

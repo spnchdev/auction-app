@@ -25,6 +25,13 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
         </div>
 
         <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="filtersOpen.set(!filtersOpen())"
+            class="rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 lg:hidden"
+          >
+            {{ 'catalog.filters' | translate }}
+          </button>
           <label class="text-xs font-semibold uppercase tracking-wider text-stone-600">
             {{ 'catalog.sortBy' | translate }}
           </label>
@@ -43,7 +50,7 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
       </div>
 
       <div class="grid gap-8 lg:grid-cols-12">
-        <aside class="lg:col-span-3">
+        <aside class="lg:col-span-3" [class.hidden]="!filtersOpen()" class="lg:block">
           <div class="rounded-lg border border-stone-200 bg-stone-100 p-4 space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-xs font-bold uppercase tracking-wider text-stone-700">
@@ -126,6 +133,14 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
                   <input type="checkbox" [(ngModel)]="statusSold" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
                   {{ 'catalog.statusSold' | translate }}
                 </label>
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" [(ngModel)]="statusUnsold" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
+                  {{ 'catalog.statusUnsold' | translate }}
+                </label>
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" [(ngModel)]="statusEnded" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
+                  {{ 'catalog.statusEnded' | translate }}
+                </label>
               </div>
             </div>
           </div>
@@ -187,6 +202,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
   readonly totalCount = signal(0);
   readonly totalPages = signal(1);
   readonly loading = signal(true);
+  readonly filtersOpen = signal(false);
 
   search = '';
   categoryId = '';
@@ -196,6 +212,8 @@ export class CatalogComponent implements OnInit, OnDestroy {
   statusActive = true;
   statusScheduled = true;
   statusSold = false;
+  statusUnsold = false;
+  statusEnded = false;
   page = 1;
 
   ngOnInit(): void {
@@ -228,6 +246,8 @@ export class CatalogComponent implements OnInit, OnDestroy {
     this.statusActive = true;
     this.statusScheduled = true;
     this.statusSold = false;
+    this.statusUnsold = false;
+    this.statusEnded = false;
     this.page = 1;
     this.loadLots();
   }
@@ -243,6 +263,8 @@ export class CatalogComponent implements OnInit, OnDestroy {
     if (this.statusActive) statuses.push('Active');
     if (this.statusScheduled) statuses.push('Scheduled');
     if (this.statusSold) statuses.push('Sold');
+    if (this.statusUnsold) statuses.push('Unsold');
+    if (this.statusEnded) statuses.push('Ended');
 
     this.api
       .queryLots({

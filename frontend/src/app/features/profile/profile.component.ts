@@ -1,10 +1,13 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import {
   ActiveBidSummaryDto,
+  ApiProblemDetails,
   LotSummaryDto,
   WalletTransactionDto
 } from '../../core/models/api.models';
@@ -133,6 +136,39 @@ import { ToastService } from '../../core/services/toast.service';
                   </div>
                 </div>
               </div>
+
+              <div class="rounded-lg border border-stone-200 bg-white p-6">
+                <h2 class="mb-4 text-xs font-bold uppercase tracking-wider text-stone-700">
+                  {{ 'profile.changePassword' | translate }}
+                </h2>
+                <div class="grid gap-3 sm:grid-cols-3 sm:items-end">
+                  <div>
+                    <label class="mb-1 block text-xs text-stone-500">{{ 'profile.currentPassword' | translate }}</label>
+                    <input
+                      type="password"
+                      [(ngModel)]="currentPassword"
+                      class="w-full rounded border border-stone-300 px-3 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label class="mb-1 block text-xs text-stone-500">{{ 'profile.newPassword' | translate }}</label>
+                    <input
+                      type="password"
+                      [(ngModel)]="newPassword"
+                      class="w-full rounded border border-stone-300 px-3 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      (click)="changePassword()"
+                      class="rounded border border-stone-300 bg-white px-4 py-1.5 text-xs font-semibold text-stone-900 hover:bg-stone-100"
+                    >
+                      {{ 'profile.updatePassword' | translate }}
+                    </button>
+                  </div>
+                </div>
+              </div>
             }
 
             <div class="rounded-lg border border-stone-200 bg-white p-6">
@@ -151,7 +187,9 @@ import { ToastService } from '../../core/services/toast.service';
                   <tbody class="divide-y divide-stone-100">
                     @for (tx of transactions(); track tx.id) {
                       <tr>
-                        <td class="py-2 font-medium text-stone-800">{{ tx.type }} — {{ tx.description }}</td>
+                        <td class="py-2 font-medium text-stone-800">
+                          {{ ('txType.' + tx.type) | translate }} — {{ tx.description }}
+                        </td>
                         <td class="py-2 font-mono font-semibold tabular-nums">\${{ tx.amount | number: '1.2-2' }}</td>
                         <td class="py-2 font-mono text-stone-500">{{ tx.createdAt | date: 'short' }}</td>
                       </tr>
@@ -176,6 +214,7 @@ import { ToastService } from '../../core/services/toast.service';
                       <tr>
                         <th class="pb-2 font-semibold">{{ 'invoices.lot' | translate }}</th>
                         <th class="pb-2 font-semibold">{{ 'profile.myHighest' | translate }}</th>
+                        <th class="pb-2 font-semibold">{{ 'profile.myProxy' | translate }}</th>
                         <th class="pb-2 font-semibold">{{ 'lot.currentBid' | translate }}</th>
                         <th class="pb-2 font-semibold">{{ 'catalog.status' | translate }}</th>
                         <th class="pb-2 font-semibold"></th>
@@ -186,6 +225,9 @@ import { ToastService } from '../../core/services/toast.service';
                         <tr>
                           <td class="py-3 font-medium text-stone-900">{{ bid.lotTitle }}</td>
                           <td class="py-3 font-mono tabular-nums">\${{ bid.myHighestBid | number: '1.2-2' }}</td>
+                          <td class="py-3 font-mono text-stone-600 tabular-nums">
+                            {{ bid.myProxyMax != null ? ('$' + (bid.myProxyMax | number: '1.2-2')) : '—' }}
+                          </td>
                           <td class="py-3 font-mono font-semibold tabular-nums">\${{ bid.currentPrice | number: '1.2-2' }}</td>
                           <td class="py-3">
                             <span
@@ -194,7 +236,7 @@ import { ToastService } from '../../core/services/toast.service';
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                                 : 'border-red-200 bg-red-50 text-red-800'"
                             >
-                              {{ bid.status }}
+                              {{ ('status.' + bid.status) | translate }}
                             </span>
                           </td>
                           <td class="py-3 text-right">
@@ -227,6 +269,7 @@ import { ToastService } from '../../core/services/toast.service';
                         <th class="pb-2 font-semibold">{{ 'lot.currentBid' | translate }}</th>
                         <th class="pb-2 font-semibold">{{ 'lot.bidsCount' | translate }}</th>
                         <th class="pb-2 font-semibold">{{ 'catalog.status' | translate }}</th>
+                        <th class="pb-2 text-right font-semibold">{{ 'invoices.actions' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-stone-100">
@@ -239,7 +282,26 @@ import { ToastService } from '../../core/services/toast.service';
                           </td>
                           <td class="py-3 font-mono font-semibold tabular-nums">\${{ lot.currentPrice | number: '1.2-2' }}</td>
                           <td class="py-3 font-mono tabular-nums">{{ lot.bidsCount }}</td>
-                          <td class="py-3 font-mono text-xs">{{ lot.status }}</td>
+                          <td class="py-3 font-mono text-xs">{{ ('status.' + lot.status) | translate }}</td>
+                          <td class="py-3 text-right">
+                            @if (canModifyLot(lot)) {
+                              <div class="inline-flex items-center gap-2">
+                                <a
+                                  [routerLink]="['/lots', lot.id, 'edit']"
+                                  class="rounded border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800 hover:bg-stone-100"
+                                >
+                                  {{ 'profile.editLot' | translate }}
+                                </a>
+                                <button
+                                  type="button"
+                                  (click)="cancelLot(lot.id)"
+                                  class="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800 hover:bg-red-100"
+                                >
+                                  {{ 'profile.cancelLot' | translate }}
+                                </button>
+                              </div>
+                            }
+                          </td>
                         </tr>
                       }
                     </tbody>
@@ -256,6 +318,7 @@ import { ToastService } from '../../core/services/toast.service';
 export class ProfileComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nService);
   readonly auth = inject(AuthService);
 
   readonly activeTab = signal<'overview' | 'bids' | 'lots'>('overview');
@@ -266,6 +329,8 @@ export class ProfileComponent implements OnInit {
   fullName = '';
   phone = '';
   depositAmount = 500;
+  currentPassword = '';
+  newPassword = '';
 
   ngOnInit(): void {
     this.auth.refreshProfile().subscribe((p) => {
@@ -274,26 +339,67 @@ export class ProfileComponent implements OnInit {
     });
     this.loadTransactions();
     this.api.getActiveBids().subscribe((items) => this.activeBids.set(items));
-    this.api.getSellerLots().subscribe((res) => this.sellerLots.set(res.items));
+    this.loadSellerLots();
   }
 
   deposit(): void {
     if (this.depositAmount <= 0) return;
-    this.api.depositFunds(this.depositAmount).subscribe(() => {
-      this.auth.refreshProfile().subscribe();
-      this.loadTransactions();
-      this.toast.show(`+$${this.depositAmount.toFixed(2)}`, 'success');
+    this.api.depositFunds(this.depositAmount).subscribe({
+      next: () => {
+        this.auth.refreshProfile().subscribe();
+        this.loadTransactions();
+        this.toast.show(`+$${this.depositAmount.toFixed(2)}`, 'success');
+      },
+      error: (err) => this.showApiError(err)
     });
   }
 
   saveProfile(): void {
-    this.api.updateProfile(this.fullName, this.phone || null).subscribe(() => {
-      this.auth.refreshProfile().subscribe();
-      this.toast.show('Profile updated.', 'success');
+    this.api.updateProfile(this.fullName, this.phone || null).subscribe({
+      next: () => {
+        this.auth.refreshProfile().subscribe();
+        this.toast.show(this.i18n.t('toast.profileUpdated'), 'success');
+      },
+      error: (err) => this.showApiError(err)
+    });
+  }
+
+  changePassword(): void {
+    if (!this.currentPassword || !this.newPassword) return;
+    this.api.changePassword(this.currentPassword, this.newPassword).subscribe({
+      next: () => {
+        this.currentPassword = '';
+        this.newPassword = '';
+        this.toast.show(this.i18n.t('toast.passwordUpdated'), 'success');
+      },
+      error: (err) => this.showApiError(err)
+    });
+  }
+
+  canModifyLot(lot: LotSummaryDto): boolean {
+    return lot.status === 'Scheduled' || (lot.status === 'Active' && lot.bidsCount === 0);
+  }
+
+  cancelLot(lotId: string): void {
+    this.api.deleteLot(lotId).subscribe({
+      next: () => {
+        this.toast.show(this.i18n.t('toast.lotCancelled'), 'success');
+        this.loadSellerLots();
+      },
+      error: (err) => this.showApiError(err)
     });
   }
 
   private loadTransactions(): void {
     this.api.getWalletTransactions().subscribe((res) => this.transactions.set(res.items));
+  }
+
+  private loadSellerLots(): void {
+    this.api.getSellerLots().subscribe((res) => this.sellerLots.set(res.items));
+  }
+
+  private showApiError(err: HttpErrorResponse): void {
+    const problem = err.error as ApiProblemDetails | undefined;
+    this.toast.show(problem?.detail || this.i18n.t('common.errorGeneric'), 'error');
   }
 }

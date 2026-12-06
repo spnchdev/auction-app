@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ApiProblemDetails } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
@@ -71,6 +72,7 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly i18n = inject(I18nService);
 
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -88,12 +90,13 @@ export class LoginComponent {
     const { email, password } = this.form.getRawValue();
     this.auth.login(email, password).subscribe({
       next: () => {
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/catalog';
-        void this.router.navigateByUrl(returnUrl);
+        const rawReturn = this.route.snapshot.queryParamMap.get('returnUrl') ?? '';
+        const safeReturn = /^\/(?!\/)/.test(rawReturn) ? rawReturn : '/catalog';
+        void this.router.navigateByUrl(safeReturn);
       },
       error: (err: HttpErrorResponse) => {
         const problem = err.error as ApiProblemDetails | undefined;
-        this.errorMessage.set(problem?.detail || 'Invalid email or password.');
+        this.errorMessage.set(problem?.detail || this.i18n.t('auth.invalidCredentials'));
         this.submitting.set(false);
       }
     });

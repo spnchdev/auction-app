@@ -68,14 +68,22 @@ export class ApiService {
       .pipe(tap((res) => this.clock.syncWithServerTime(res.serverTimeUtc)));
   }
 
-  getLotById(id: string): Observable<LotDetailDto> {
+  getLotById(id: string, trackView = true): Observable<LotDetailDto> {
     return this.http
-      .get<LotDetailDto>(`${this.base}/lots/${id}`)
+      .get<LotDetailDto>(`${this.base}/lots/${id}`, { params: { trackView } })
       .pipe(tap((res) => this.clock.syncWithServerTime(res.serverTimeUtc)));
   }
 
   createLot(request: CreateLotRequest): Observable<LotDetailDto> {
     return this.http.post<LotDetailDto>(`${this.base}/lots`, request);
+  }
+
+  updateLot(id: string, request: CreateLotRequest): Observable<LotDetailDto> {
+    return this.http.put<LotDetailDto>(`${this.base}/lots/${id}`, request);
+  }
+
+  deleteLot(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/lots/${id}`);
   }
 
   uploadLotImages(lotId: string, files: File[]): Observable<LotImageDto[]> {
@@ -84,6 +92,10 @@ export class ApiService {
       form.append('files', file, file.name);
     }
     return this.http.post<LotImageDto[]>(`${this.base}/lots/${lotId}/images`, form);
+  }
+
+  deleteLotImage(lotId: string, imageId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/lots/${lotId}/images/${imageId}`);
   }
 
   getBidHistory(lotId: string, limit = 20): Observable<BidHistoryItemDto[]> {

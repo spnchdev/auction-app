@@ -16,6 +16,7 @@ export const routes: Routes = [
   { path: 'register', component: RegisterComponent },
   { path: 'catalog', component: CatalogComponent },
   { path: 'lots/create', component: CreateLotComponent, canActivate: [authGuard] },
+  { path: 'lots/:id/edit', component: CreateLotComponent, canActivate: [authGuard] },
   { path: 'lots/:id', component: LotDetailsComponent },
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard] },
   { path: 'profile/invoices', component: InvoicesComponent, canActivate: [authGuard] },

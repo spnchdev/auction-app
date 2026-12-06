@@ -1,11 +1,17 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { InvoiceSummaryDto } from '../../core/models/api.models';
+import {
+  ApiProblemDetails,
+  InvoiceDetailDto,
+  InvoiceSummaryDto
+} from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 
 @Component({
@@ -46,45 +52,113 @@ import { ToastService } from '../../core/services/toast.service';
                 <tr>
                   <td class="px-4 py-3 font-mono text-xs font-semibold text-stone-800">{{ inv.invoiceNumber }}</td>
                   <td class="px-4 py-3 font-medium text-stone-950">{{ inv.lotTitle }}</td>
-                  <td class="px-4 py-3 text-xs text-stone-600">{{ inv.role }}</td>
+                  <td class="px-4 py-3 text-xs text-stone-600">{{ ('role.' + inv.role) | translate }}</td>
                   <td class="px-4 py-3 font-mono tabular-nums">\${{ inv.finalBidAmount | number: '1.2-2' }}</td>
                   <td class="px-4 py-3 font-mono text-stone-600 tabular-nums">\${{ inv.platformFee | number: '1.2-2' }}</td>
                   <td class="px-4 py-3 font-mono font-semibold tabular-nums">\${{ inv.totalAmount | number: '1.2-2' }}</td>
                   <td class="px-4 py-3">
                     <span class="rounded border px-2 py-0.5 text-xs font-semibold" [class]="statusClass(inv.status)">
-                      {{ inv.status }}
+                      {{ ('status.' + inv.status) | translate }}
                     </span>
                   </td>
                   <td class="px-4 py-3 text-right">
-                    @if (inv.role === 'Buyer' && inv.status === 'Unpaid') {
-                      <a
-                        [routerLink]="['/invoices', inv.id, 'pay']"
-                        class="inline-block rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
-                      >
-                        {{ 'invoices.payNow' | translate }}
-                      </a>
-                    } @else if (inv.role === 'Seller' && inv.status === 'PaidInEscrow') {
+                    <div class="inline-flex items-center gap-2">
                       <button
                         type="button"
-                        (click)="shippingInvoiceId.set(inv.id)"
-                        class="rounded bg-stone-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                        (click)="openDetails(inv.id)"
+                        class="rounded border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100"
                       >
-                        {{ 'invoices.shipItem' | translate }}
+                        {{ 'invoices.details' | translate }}
                       </button>
-                    } @else if (inv.role === 'Buyer' && inv.status === 'Shipped') {
-                      <button
-                        type="button"
-                        (click)="confirmDelivery(inv.id)"
-                        class="rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
-                      >
-                        {{ 'invoices.confirmDelivery' | translate }}
-                      </button>
-                    }
+
+                      @if (inv.role === 'Buyer' && inv.status === 'Unpaid') {
+                        <a
+                          [routerLink]="['/invoices', inv.id, 'pay']"
+                          class="inline-block rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                        >
+                          {{ 'invoices.payNow' | translate }}
+                        </a>
+                      } @else if (inv.role === 'Seller' && inv.status === 'PaidInEscrow') {
+                        <button
+                          type="button"
+                          (click)="shippingInvoiceId.set(inv.id)"
+                          class="rounded bg-stone-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                        >
+                          {{ 'invoices.shipItem' | translate }}
+                        </button>
+                      } @else if (inv.role === 'Buyer' && inv.status === 'Shipped') {
+                        <button
+                          type="button"
+                          (click)="confirmDelivery(inv.id)"
+                          class="rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                        >
+                          {{ 'invoices.confirmDelivery' | translate }}
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
+        </div>
+      }
+
+      @if (selectedDetail(); as detail) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 px-4">
+          <div class="w-full max-w-lg rounded-lg border border-stone-200 bg-white p-6">
+            <div class="mb-4 flex items-center justify-between border-b border-stone-100 pb-3">
+              <h2 class="font-display text-xl font-semibold text-stone-950">
+                {{ 'invoices.detailsTitle' | translate }}
+              </h2>
+              <span class="font-mono text-xs font-semibold text-stone-600">{{ detail.invoiceNumber }}</span>
+            </div>
+
+            <div class="space-y-4 text-sm">
+              <div class="rounded border border-stone-200 bg-stone-50 p-3">
+                <div class="mb-1 text-xs font-bold uppercase tracking-wider text-stone-600">
+                  {{ 'invoices.shippingInstructions' | translate }}
+                </div>
+                <p class="text-stone-800">{{ detail.shippingInstructions }}</p>
+              </div>
+
+              @if (detail.shipment; as ship) {
+                <div class="rounded border border-stone-200 bg-white p-3 space-y-1">
+                  <div class="text-xs font-bold uppercase tracking-wider text-stone-600">
+                    {{ 'invoices.shipmentInfo' | translate }}
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-stone-500">{{ 'invoices.carrier' | translate }}</span>
+                    <span class="font-semibold text-stone-900">{{ ship.carrier }}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-stone-500">{{ 'invoices.tracking' | translate }}</span>
+                    <span class="font-mono font-semibold text-stone-950">{{ ship.trackingNumber }}</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-stone-500">{{ 'invoices.shippedAt' | translate }}</span>
+                    <span class="font-mono text-xs text-stone-700">{{ ship.shippedAt | date: 'medium' }}</span>
+                  </div>
+                  @if (ship.deliveredAt) {
+                    <div class="flex justify-between">
+                      <span class="text-stone-500">{{ 'invoices.deliveredAt' | translate }}</span>
+                      <span class="font-mono text-xs text-emerald-800">{{ ship.deliveredAt | date: 'medium' }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="mt-5 flex justify-end">
+              <button
+                type="button"
+                (click)="selectedDetail.set(null)"
+                class="rounded border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100"
+              >
+                {{ 'invoices.close' | translate }}
+              </button>
+            </div>
+          </div>
         </div>
       }
 
@@ -136,10 +210,12 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class InvoicesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nService);
 
   readonly invoices = signal<InvoiceSummaryDto[]>([]);
+  readonly selectedDetail = signal<InvoiceDetailDto | null>(null);
   readonly loading = signal(true);
   readonly shippingInvoiceId = signal<string | null>(null);
 
@@ -150,19 +226,34 @@ export class InvoicesComponent implements OnInit {
     this.loadInvoices();
   }
 
+  openDetails(invoiceId: string): void {
+    this.api.getInvoiceById(invoiceId).subscribe({
+      next: (detail) => this.selectedDetail.set(detail),
+      error: (err: HttpErrorResponse) => this.showApiError(err)
+    });
+  }
+
   submitShipment(invoiceId: string): void {
     if (!this.carrier.trim() || !this.trackingNumber.trim()) return;
-    this.api.shipInvoice(invoiceId, this.carrier, this.trackingNumber).subscribe(() => {
-      this.shippingInvoiceId.set(null);
-      this.trackingNumber = '';
-      this.loadInvoices();
+    this.api.shipInvoice(invoiceId, this.carrier, this.trackingNumber).subscribe({
+      next: () => {
+        this.shippingInvoiceId.set(null);
+        this.trackingNumber = '';
+        this.toast.show(this.i18n.t('toast.shippedSuccess'), 'success');
+        this.loadInvoices();
+      },
+      error: (err: HttpErrorResponse) => this.showApiError(err)
     });
   }
 
   confirmDelivery(invoiceId: string): void {
-    this.api.confirmDelivery(invoiceId).subscribe(() => {
-      this.toast.show(this.i18n.t('toast.deliveryConfirmed'), 'success');
-      this.loadInvoices();
+    this.api.confirmDelivery(invoiceId).subscribe({
+      next: () => {
+        this.toast.show(this.i18n.t('toast.deliveryConfirmed'), 'success');
+        this.auth.refreshProfile().subscribe();
+        this.loadInvoices();
+      },
+      error: (err: HttpErrorResponse) => this.showApiError(err)
     });
   }
 
@@ -186,5 +277,10 @@ export class InvoicesComponent implements OnInit {
       },
       error: () => this.loading.set(false)
     });
+  }
+
+  private showApiError(err: HttpErrorResponse): void {
+    const problem = err.error as ApiProblemDetails | undefined;
+    this.toast.show(problem?.detail || this.i18n.t('common.errorGeneric'), 'error');
   }
 }

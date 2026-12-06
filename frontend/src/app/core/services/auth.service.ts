@@ -14,6 +14,7 @@ export class AuthService {
 
   readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
   readonly profile = signal<ProfileDto | null>(null);
+  readonly sessionVersion = signal(0);
   readonly isAuthenticated = computed(() => Boolean(this.token()));
 
   constructor() {
@@ -33,6 +34,7 @@ export class AuthService {
         tap((res) => {
           localStorage.setItem(TOKEN_KEY, res.accessToken);
           this.token.set(res.accessToken);
+          this.sessionVersion.update((v) => v + 1);
           this.refreshProfile().subscribe();
         })
       );
@@ -68,5 +70,6 @@ export class AuthService {
     localStorage.removeItem(TOKEN_KEY);
     this.token.set(null);
     this.profile.set(null);
+    this.sessionVersion.update((v) => v + 1);
   }
 }

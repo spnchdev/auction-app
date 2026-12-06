@@ -4,6 +4,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ApiProblemDetails } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
@@ -105,6 +106,7 @@ export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nService);
 
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -122,7 +124,7 @@ export class RegisterComponent {
 
     const { fullName, email, phone, password, confirmPassword } = this.form.getRawValue();
     if (password !== confirmPassword) {
-      this.errorMessage.set('Passwords do not match.');
+      this.errorMessage.set(this.i18n.t('auth.passwordMismatch'));
       return;
     }
 
@@ -136,7 +138,7 @@ export class RegisterComponent {
         next: () => void this.router.navigate(['/profile']),
         error: (err: HttpErrorResponse) => {
           const problem = err.error as ApiProblemDetails | undefined;
-          this.errorMessage.set(problem?.detail || 'Registration failed.');
+          this.errorMessage.set(problem?.detail || this.i18n.t('auth.registerFailed'));
           this.submitting.set(false);
         }
       });
