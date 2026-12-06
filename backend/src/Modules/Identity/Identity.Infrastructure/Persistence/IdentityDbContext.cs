@@ -26,7 +26,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("users", IdentityDbContext.SchemaName);
+        builder.ToTable("users", IdentityDbContext.SchemaName, t =>
+        {
+            t.HasCheckConstraint("ck_users_balance_non_negative", "balance >= 0");
+            t.HasCheckConstraint("ck_users_held_balance_non_negative", "held_balance >= 0");
+        });
         builder.HasKey(u => u.Id);
 
         builder.Property(u => u.Email).HasColumnName("email").HasMaxLength(255).IsRequired();
@@ -39,6 +43,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.HeldBalance).HasColumnName("held_balance").HasPrecision(18, 2).IsRequired();
         builder.Property(u => u.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(u => u.UpdatedAt).HasColumnName("updated_at").IsRequired();
+        builder.Property(u => u.Version).IsRowVersion();
     }
 }
 
@@ -46,7 +51,8 @@ internal sealed class WalletTransactionConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<WalletTransaction> builder)
     {
-        builder.ToTable("wallet_transactions", IdentityDbContext.SchemaName);
+        builder.ToTable("wallet_transactions", IdentityDbContext.SchemaName, t =>
+            t.HasCheckConstraint("ck_wallet_tx_amount_positive", "amount > 0"));
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.UserId).HasColumnName("user_id").IsRequired();

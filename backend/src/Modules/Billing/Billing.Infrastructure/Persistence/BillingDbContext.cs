@@ -49,6 +49,7 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(i => i.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(i => i.PaidAt).HasColumnName("paid_at");
         builder.Property(i => i.CompletedAt).HasColumnName("completed_at");
+        builder.Property(i => i.Version).IsRowVersion();
 
         builder.HasMany(i => i.Transactions)
             .WithOne()

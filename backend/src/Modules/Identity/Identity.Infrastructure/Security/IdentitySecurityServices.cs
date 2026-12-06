@@ -8,6 +8,7 @@ using Identity.Contracts;
 using Identity.Domain;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -65,60 +66,56 @@ internal sealed class JwtTokenGenerator : IJwtTokenGenerator
 
 internal sealed class WalletHoldService : IWalletHoldService
 {
-    private readonly IIdentityRepository _repository;
+    private const int MaxConcurrencyRetries = 3;
+    private readonly IdentityDbContext _db;
     private readonly TimeProvider _timeProvider;
 
-    public WalletHoldService(IIdentityRepository repository, TimeProvider timeProvider)
+    public WalletHoldService(IdentityDbContext db, TimeProvider timeProvider)
     {
-        _repository = repository;
+        _db = db;
         _timeProvider = timeProvider;
     }
 
-    public async Task HoldFundsAsync(Guid userId, decimal amount, Guid lotId, CancellationToken ct = default)
-    {
-        var user = await _repository.GetUserByIdAsync(userId, ct)
-            ?? throw new DomainException("User not found.", ErrorCodes.NotFound, 404);
-        var tx = user.HoldFunds(amount, lotId, _timeProvider.GetUtcNow());
-        await _repository.AddWalletTransactionAsync(tx, ct);
-        await _repository.SaveChangesAsync(ct);
-    }
+    public Task HoldFundsAsync(Guid userId, decimal amount, Guid lotId, CancellationToken ct = default)
+        => ExecuteWithRetryAsync(userId, user => user.HoldFunds(amount, lotId, _timeProvider.GetUtcNow()), ct);
 
-    public async Task ReleaseFundsAsync(Guid userId, decimal amount, Guid lotId, CancellationToken ct = default)
-    {
-        var user = await _repository.GetUserByIdAsync(userId, ct)
-            ?? throw new DomainException("User not found.", ErrorCodes.NotFound, 404);
-        var tx = user.ReleaseFunds(amount, lotId, _timeProvider.GetUtcNow());
-        await _repository.AddWalletTransactionAsync(tx, ct);
-        await _repository.SaveChangesAsync(ct);
-    }
+    public Task ReleaseFundsAsync(Guid userId, decimal amount, Guid lotId, CancellationToken ct = default)
+        => ExecuteWithRetryAsync(userId, user => user.ReleaseFunds(amount, lotId, _timeProvider.GetUtcNow()), ct);
 
-    public async Task DebitHeldFundsAsync(Guid userId, decimal amount, Guid lotId, CancellationToken ct = default)
-    {
-        var user = await _repository.GetUserByIdAsync(userId, ct)
-            ?? throw new DomainException("User not found.", ErrorCodes.NotFound, 404);
-        var tx = user.DebitHeldFunds(amount, lotId, _timeProvider.GetUtcNow());
-        await _repository.AddWalletTransactionAsync(tx, ct);
-        await _repository.SaveChangesAsync(ct);
-    }
+    public Task DebitHeldFundsAsync(Guid userId, decimal amount, Guid lotId, CancellationToken ct = default)
+        => ExecuteWithRetryAsync(userId, user => user.DebitHeldFunds(amount, lotId, _timeProvider.GetUtcNow()), ct);
 
-    public async Task CreditEscrowPayoutAsync(Guid sellerId, decimal amount, Guid lotId, CancellationToken ct = default)
-    {
-        var seller = await _repository.GetUserByIdAsync(sellerId, ct)
-            ?? throw new DomainException("Seller not found.", ErrorCodes.NotFound, 404);
-        var tx = seller.CreditPayout(amount, lotId, _timeProvider.GetUtcNow());
-        await _repository.AddWalletTransactionAsync(tx, ct);
-        await _repository.SaveChangesAsync(ct);
-    }
+    public Task CreditEscrowPayoutAsync(Guid sellerId, decimal amount, Guid lotId, CancellationToken ct = default)
+        => ExecuteWithRetryAsync(sellerId, seller => seller.CreditPayout(amount, lotId, _timeProvider.GetUtcNow()), ct);
 
-    public async Task<string> GetMaskedUserNameAsync(Guid userId, CancellationToken ct = default)
+    public Task<string> GetMaskedUserNameAsync(Guid userId, CancellationToken ct = default)
     {
-        var user = await _repository.GetUserByIdAsync(userId, ct);
-        if (user is null)
-        {
-            return "user_***";
-        }
-
         var suffix = userId.ToString("N")[^3..];
-        return $"user_***{suffix}";
+        return Task.FromResult($"user_***{suffix}");
+    }
+
+    private async Task ExecuteWithRetryAsync(
+        Guid userId,
+        Func<User, WalletTransaction> operation,
+        CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
+                ?? throw new DomainException("User not found.", ErrorCodes.NotFound, 404);
+
+            var tx = operation(user);
+            await _db.WalletTransactions.AddAsync(tx, ct);
+
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxConcurrencyRetries)
+            {
+                _db.ChangeTracker.Clear();
+            }
+        }
     }
 }

@@ -209,7 +209,10 @@ public sealed class BillingService : IBillingInvoiceContract
         {
             tx?.MarkSucceeded(request.ExternalTransactionId);
             invoice.MarkPaidInEscrow(_timeProvider.GetUtcNow());
-            await _repository.SaveChangesAsync(ct);
+            if (!await _repository.TrySaveChangesAsync(ct))
+            {
+                return new PaymentWebhookResponse(true);
+            }
 
             await _walletHold.DebitHeldFundsAsync(invoice.BuyerId, invoice.FinalBidAmount, invoice.LotId, ct);
         }

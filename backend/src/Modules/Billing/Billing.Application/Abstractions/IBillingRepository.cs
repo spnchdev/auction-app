@@ -14,4 +14,5 @@ public interface IBillingRepository
     Task AddPaymentTransactionAsync(PaymentTransaction transaction, CancellationToken ct = default);
     Task AddShipmentAsync(Shipment shipment, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
+    Task<bool> TrySaveChangesAsync(CancellationToken ct = default);
 }

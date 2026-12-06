@@ -157,6 +157,19 @@ public sealed class BiddingService
                 await _walletHold.HoldFundsAsync(bidderId, delta, lotId, ct);
             }
 
+            try
+            {
+                await _catalog.EnsureLotStillActiveAndLeadingAsync(lotId, lot.Version, bidderId, ct);
+            }
+            catch
+            {
+                if (delta > 0)
+                {
+                    await _walletHold.ReleaseFundsAsync(bidderId, delta, lotId, ct);
+                }
+                throw;
+            }
+
             if (previousLeaderProxy is not null)
             {
                 previousLeaderProxy.UpdateLimit(request.MaxAmount, now);
