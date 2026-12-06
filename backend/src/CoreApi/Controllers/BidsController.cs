@@ -1,8 +1,6 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Bidding.Application.Services;
 using Bidding.Contracts;
-using BuildingBlocks.Domain;
+using CoreApi.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,7 +24,7 @@ public sealed class BidsController : ControllerBase
     [HttpPost("bids")]
     [ProducesResponseType(typeof(PlaceBidResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> PlaceBid(Guid id, [FromBody] PlaceBidRequest request, CancellationToken ct)
-        => Ok(await _biddingService.PlaceManualBidAsync(id, GetCurrentUserId(), request, ct));
+        => Ok(await _biddingService.PlaceManualBidAsync(id, User.GetRequiredUserId(), request, ct));
 
     [Authorize]
     [HttpPost("proxy-bids")]
@@ -35,13 +33,13 @@ public sealed class BidsController : ControllerBase
         Guid id,
         [FromBody] PlaceProxyBidRequest request,
         CancellationToken ct)
-        => Ok(await _biddingService.PlaceProxyBidAsync(id, GetCurrentUserId(), request, ct));
+        => Ok(await _biddingService.PlaceProxyBidAsync(id, User.GetRequiredUserId(), request, ct));
 
     [Authorize]
     [HttpPost("buy-now")]
     [ProducesResponseType(typeof(BuyNowResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> BuyNow(Guid id, CancellationToken ct)
-        => Ok(await _biddingService.BuyNowAsync(id, GetCurrentUserId(), ct));
+        => Ok(await _biddingService.BuyNowAsync(id, User.GetRequiredUserId(), ct));
 
     [HttpGet("bids")]
     [ProducesResponseType(typeof(IReadOnlyList<BidHistoryItemDto>), StatusCodes.Status200OK)]
@@ -55,15 +53,5 @@ public sealed class BidsController : ControllerBase
     [HttpGet("/api/v1/profile/active-bids")]
     [ProducesResponseType(typeof(IReadOnlyList<ActiveBidSummaryDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetActiveBids(CancellationToken ct)
-        => Ok(await _biddingService.GetActiveBidsForUserAsync(GetCurrentUserId(), ct));
-
-    private Guid GetCurrentUserId()
-    {
-        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-
-        return Guid.TryParse(raw, out var userId)
-            ? userId
-            : throw new DomainException("Invalid user token.", ErrorCodes.Unauthorized, 401);
-    }
+        => Ok(await _biddingService.GetActiveBidsForUserAsync(User.GetRequiredUserId(), ct));
 }

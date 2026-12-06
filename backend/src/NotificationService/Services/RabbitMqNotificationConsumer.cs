@@ -170,13 +170,16 @@ public sealed class RabbitMqNotificationConsumer : BackgroundService
                 var evt = JsonSerializer.Deserialize<AuctionEndedEvent>(json, JsonOptions);
                 if (evt is null) return;
 
-                await _hubContext.Clients.Group($"lot:{evt.LotId:D}").SendAsync("AuctionEnded", new
+                var payload = new
                 {
                     evt.LotId,
                     evt.Status,
                     evt.FinalPrice,
                     evt.WinnerMasked
-                }, ct);
+                };
+
+                await _hubContext.Clients.Group($"lot:{evt.LotId:D}").SendAsync("AuctionEnded", payload, ct);
+                await _hubContext.Clients.Group($"user:{evt.SellerId:D}").SendAsync("AuctionEnded", payload, ct);
                 break;
             }
 

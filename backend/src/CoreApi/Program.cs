@@ -16,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.FileProviders;
+using Npgsql;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -55,55 +56,15 @@ var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-    await identityDb.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {IdentityDbContext.SchemaName};");
-    var identityCreator = identityDb.GetService<IRelationalDatabaseCreator>();
-    try
-    {
-        await identityCreator.CreateTablesAsync();
-    }
-    catch
-    {
-        // Tables already exist from an earlier startup.
-    }
-
+    await EnsureModuleSchemaAsync(scope.ServiceProvider.GetRequiredService<IdentityDbContext>(), IdentityDbContext.SchemaName);
     var catalogDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
-    await catalogDb.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {CatalogDbContext.SchemaName};");
-    var catalogCreator = catalogDb.GetService<IRelationalDatabaseCreator>();
-    try
-    {
-        await catalogCreator.CreateTablesAsync();
-    }
-    catch
-    {
-        // Tables already exist from an earlier startup.
-    }
-
+    await EnsureModuleSchemaAsync(catalogDb, CatalogDbContext.SchemaName);
+    await catalogDb.Database.ExecuteSqlRawAsync(
+        "CREATE INDEX IF NOT EXISTS ix_lots_fts ON catalog.lots USING GIN (to_tsvector('simple', title || ' ' || description));");
     await CatalogSeeder.SeedCategoriesAsync(catalogDb);
 
-    var biddingDb = scope.ServiceProvider.GetRequiredService<BiddingDbContext>();
-    await biddingDb.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {BiddingDbContext.SchemaName};");
-    var biddingCreator = biddingDb.GetService<IRelationalDatabaseCreator>();
-    try
-    {
-        await biddingCreator.CreateTablesAsync();
-    }
-    catch
-    {
-        // Tables already exist from an earlier startup.
-    }
-
-    var billingDb = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
-    await billingDb.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {BillingDbContext.SchemaName};");
-    var billingCreator = billingDb.GetService<IRelationalDatabaseCreator>();
-    try
-    {
-        await billingCreator.CreateTablesAsync();
-    }
-    catch
-    {
-        // Tables already exist from an earlier startup.
-    }
+    await EnsureModuleSchemaAsync(scope.ServiceProvider.GetRequiredService<BiddingDbContext>(), BiddingDbContext.SchemaName);
+    await EnsureModuleSchemaAsync(scope.ServiceProvider.GetRequiredService<BillingDbContext>(), BillingDbContext.SchemaName);
 
     if (app.Environment.IsDevelopment())
     {
@@ -139,6 +100,20 @@ app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
+
+static async Task EnsureModuleSchemaAsync(DbContext db, string schemaName)
+{
+    await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {schemaName};");
+    var creator = db.GetService<IRelationalDatabaseCreator>();
+    try
+    {
+        await creator.CreateTablesAsync();
+    }
+    catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.DuplicateTable)
+    {
+        // Tables already exist from an earlier startup.
+    }
+}
 
 /// <summary>
 /// Entry point marker for WebApplicationFactory integration tests.

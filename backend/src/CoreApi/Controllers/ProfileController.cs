@@ -1,7 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using BuildingBlocks.Contracts;
-using BuildingBlocks.Domain;
+using CoreApi.Extensions;
 using Identity.Application.Services;
 using Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -27,25 +25,25 @@ public sealed class ProfileController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(ProfileDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProfile(CancellationToken ct)
-        => Ok(await _profileService.GetProfileAsync(GetCurrentUserId(), ct));
+        => Ok(await _profileService.GetProfileAsync(User.GetRequiredUserId(), ct));
 
     [HttpPut]
     [ProducesResponseType(typeof(ProfileDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request, CancellationToken ct)
-        => Ok(await _profileService.UpdateProfileAsync(GetCurrentUserId(), request, ct));
+        => Ok(await _profileService.UpdateProfileAsync(User.GetRequiredUserId(), request, ct));
 
     [HttpPost("change-password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
-        await _profileService.ChangePasswordAsync(GetCurrentUserId(), request, ct);
+        await _profileService.ChangePasswordAsync(User.GetRequiredUserId(), request, ct);
         return NoContent();
     }
 
     [HttpPost("wallet/deposit")]
     [ProducesResponseType(typeof(WalletBalanceDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Deposit([FromBody] DepositRequest request, CancellationToken ct)
-        => Ok(await _profileService.DepositAsync(GetCurrentUserId(), request, ct));
+        => Ok(await _profileService.DepositAsync(User.GetRequiredUserId(), request, ct));
 
     [HttpGet("wallet/transactions")]
     [ProducesResponseType(typeof(PagedResult<WalletTransactionDto>), StatusCodes.Status200OK)]
@@ -53,15 +51,5 @@ public sealed class ProfileController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
-        => Ok(await _profileService.GetWalletTransactionsAsync(GetCurrentUserId(), page, pageSize, ct));
-
-    private Guid GetCurrentUserId()
-    {
-        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-
-        return Guid.TryParse(raw, out var userId)
-            ? userId
-            : throw new DomainException("Invalid user token.", ErrorCodes.Unauthorized, 401);
-    }
+        => Ok(await _profileService.GetWalletTransactionsAsync(User.GetRequiredUserId(), page, pageSize, ct));
 }

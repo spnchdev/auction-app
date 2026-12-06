@@ -1,16 +1,14 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using BuildingBlocks.Contracts;
-using BuildingBlocks.Domain;
 using Catalog.Application.Services;
 using Catalog.Contracts;
+using CoreApi.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CoreApi.Controllers;
 
 /// <summary>
-/// Auction lot browsing, Hot Lots, creation, and media upload endpoints.
+/// Auction lot browsing, Hot Lots, creation, updates, cancellation, and media management endpoints.
 /// </summary>
 [ApiController]
 [Route("api/v1/lots")]
@@ -37,16 +35,37 @@ public sealed class LotsController : ControllerBase
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(LotDetailDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
-        => Ok(await _lotService.GetLotByIdAsync(id, ct));
+    public async Task<IActionResult> GetById(
+        Guid id,
+        [FromQuery] bool trackView = true,
+        CancellationToken ct = default)
+        => Ok(await _lotService.GetLotByIdAsync(id, trackView, ct));
 
     [Authorize]
     [HttpPost]
     [ProducesResponseType(typeof(LotDetailDto), StatusCodes.Status201Created)]
     public async Task<IActionResult> Create([FromBody] CreateLotRequest request, CancellationToken ct)
     {
-        var created = await _lotService.CreateLotAsync(GetCurrentUserId(), request, ct);
+        var created = await _lotService.CreateLotAsync(User.GetRequiredUserId(), request, ct);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+    }
+
+    [Authorize]
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(typeof(LotDetailDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Update(
+        Guid id,
+        [FromBody] UpdateLotRequest request,
+        CancellationToken ct)
+        => Ok(await _lotService.UpdateLotAsync(id, User.GetRequiredUserId(), request, ct));
+
+    [Authorize]
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
+    {
+        await _lotService.CancelLotAsync(id, User.GetRequiredUserId(), ct);
+        return NoContent();
     }
 
     [Authorize]
@@ -67,7 +86,7 @@ public sealed class LotsController : ControllerBase
                 uploaded.Add(new UploadedImageFile(file.FileName, file.ContentType, file.Length, stream));
             }
 
-            var result = await _lotService.UploadImagesAsync(id, GetCurrentUserId(), uploaded, ct);
+            var result = await _lotService.UploadImagesAsync(id, User.GetRequiredUserId(), uploaded, ct);
             return StatusCode(StatusCodes.Status201Created, result);
         }
         finally
@@ -80,21 +99,20 @@ public sealed class LotsController : ControllerBase
     }
 
     [Authorize]
+    [HttpDelete("{id:guid}/images/{imageId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteImage(Guid id, Guid imageId, CancellationToken ct)
+    {
+        await _lotService.DeleteImageAsync(id, imageId, User.GetRequiredUserId(), ct);
+        return NoContent();
+    }
+
+    [Authorize]
     [HttpGet("/api/v1/profile/lots")]
     [ProducesResponseType(typeof(PagedResult<LotSummaryDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSellerLots(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
-        => Ok(await _lotService.GetSellerLotsAsync(GetCurrentUserId(), page, pageSize, ct));
-
-    private Guid GetCurrentUserId()
-    {
-        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-
-        return Guid.TryParse(raw, out var userId)
-            ? userId
-            : throw new DomainException("Invalid user token.", ErrorCodes.Unauthorized, 401);
-    }
+        => Ok(await _lotService.GetSellerLotsAsync(User.GetRequiredUserId(), page, pageSize, ct));
 }
