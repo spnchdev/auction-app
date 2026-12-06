@@ -88,6 +88,50 @@ public sealed class BillingEndpointsTests
         sellerProfile!.Balance.Should().Be(500m);
     }
 
+    [Fact]
+    public async Task ConcurrentConfirmDelivery_10SimultaneousRequests_ShouldCreditSellerExactlyOnce()
+    {
+        var seller = await CreateUserAsync(0m);
+        var buyer = await CreateUserAsync(1000m);
+
+        var categories = await seller.Client.GetFromJsonAsync<List<CategoryDto>>("/api/v1/categories");
+        var lotRes = await seller.Client.PostAsJsonAsync("/api/v1/lots", new CreateLotRequest(
+            "Concurrent Escrow Payout Test Lot",
+            "Testing xmin concurrency guard on invoice confirm-delivery.",
+            categories![0].Id,
+            "New",
+            null,
+            100m,
+            10m,
+            null,
+            400m,
+            null,
+            DateTimeOffset.UtcNow.AddHours(2),
+            true));
+        var lot = (await lotRes.Content.ReadFromJsonAsync<LotDetailDto>())!;
+
+        var buyNow = (await (await buyer.Client.PostAsync($"/api/v1/lots/{lot.Id}/buy-now", null))
+            .Content.ReadFromJsonAsync<BuyNowResponse>())!;
+        var invoiceId = buyNow.InvoiceId!.Value;
+
+        await buyer.Client.PostAsJsonAsync(
+            $"/api/v1/invoices/{invoiceId}/pay",
+            new PayInvoiceRequest("Test Buyer", "buyer@test.local", "4242 4242 4242 4242", "12/28", "123"));
+        await seller.Client.PostAsJsonAsync(
+            $"/api/v1/invoices/{invoiceId}/ship",
+            new ShipInvoiceRequest("DHL", "DHL-999888777"));
+
+        var tasks = Enumerable.Range(0, 10)
+            .Select(_ => buyer.Client.PostAsync($"/api/v1/invoices/{invoiceId}/confirm-delivery", null));
+        var responses = await Task.WhenAll(tasks);
+
+        responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1);
+        responses.Count(r => r.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.BadRequest).Should().Be(9);
+
+        var sellerProfile = await seller.Client.GetFromJsonAsync<ProfileDto>("/api/v1/profile");
+        sellerProfile!.Balance.Should().Be(400m);
+    }
+
     private async Task<(HttpClient Client, Guid UserId)> CreateUserAsync(decimal deposit)
     {
         var client = _factory.CreateClient();

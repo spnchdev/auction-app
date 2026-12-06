@@ -103,6 +103,37 @@ public sealed class CatalogEndpointsTests
 
         var myLots = await sellerClient.GetFromJsonAsync<PagedResult<LotSummaryDto>>("/api/v1/profile/lots");
         myLots!.Items.Should().Contain(l => l.Id == created.Id);
+
+        // Update lot (PUT /api/v1/lots/{id}) while 0 bids exist
+        var updateRes = await sellerClient.PutAsJsonAsync($"/api/v1/lots/{created.Id}", new UpdateLotRequest(
+            "Vintage Nikon FM2 + 50mm f/1.4",
+            "Updated description with lens included and tested shutter speeds.",
+            categoryId,
+            "Vintage",
+            new Dictionary<string, string> { ["Brand"] = "Nikon", ["Year"] = "1984" },
+            300m,
+            20m,
+            450m,
+            900m,
+            null,
+            DateTimeOffset.UtcNow.AddHours(8),
+            true));
+        updateRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = await updateRes.Content.ReadFromJsonAsync<LotDetailDto>();
+        updated!.Title.Should().Be("Vintage Nikon FM2 + 50mm f/1.4");
+        updated.CurrentPrice.Should().Be(300m);
+
+        // Delete uploaded image (DELETE /api/v1/lots/{id}/images/{imageId})
+        var imageId = updated.Images[0].Id;
+        var delImgRes = await sellerClient.DeleteAsync($"/api/v1/lots/{created.Id}/images/{imageId}");
+        delImgRes.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // Cancel lot (DELETE /api/v1/lots/{id}) while 0 bids exist
+        var delLotRes = await sellerClient.DeleteAsync($"/api/v1/lots/{created.Id}");
+        delLotRes.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var afterCancel = await sellerClient.GetFromJsonAsync<LotDetailDto>($"/api/v1/lots/{created.Id}?trackView=false");
+        afterCancel!.Status.Should().Be("Cancelled");
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()

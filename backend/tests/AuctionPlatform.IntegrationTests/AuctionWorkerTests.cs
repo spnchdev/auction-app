@@ -84,6 +84,45 @@ public sealed class AuctionWorkerTests
         invoices!.Should().NotContain(i => i.LotId == lot.Id);
     }
 
+    [Fact]
+    public async Task ProcessPendingTransitions_ScheduledLotWhoseStartPassed_ShouldActivate()
+    {
+        var seller = await CreateUserAsync(0m);
+        var categories = await seller.Client.GetFromJsonAsync<List<CategoryDto>>("/api/v1/categories");
+
+        var createRes = await seller.Client.PostAsJsonAsync("/api/v1/lots", new CreateLotRequest(
+            "Scheduled Activation Test Lot",
+            "Starts in the future and should become Active once StartsAt passes.",
+            categories![0].Id,
+            "New",
+            null,
+            100m,
+            10m,
+            null,
+            null,
+            DateTimeOffset.UtcNow.AddHours(1),
+            DateTimeOffset.UtcNow.AddHours(4),
+            true));
+        createRes.StatusCode.Should().Be(HttpStatusCode.Created);
+        var lot = (await createRes.Content.ReadFromJsonAsync<LotDetailDto>())!;
+        lot.Status.Should().Be("Scheduled");
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var catalogDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+            var pastStart = DateTimeOffset.UtcNow.AddSeconds(-5);
+            await catalogDb.Lots
+                .Where(l => l.Id == lot.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.StartsAt, pastStart));
+        }
+
+        var tick = await RunWorkerTickAsync();
+        tick.ActivatedCount.Should().BeGreaterThanOrEqualTo(1);
+
+        var activated = await seller.Client.GetFromJsonAsync<LotDetailDto>($"/api/v1/lots/{lot.Id}?trackView=false");
+        activated!.Status.Should().Be("Active");
+    }
+
     private async Task ExpireLotAsync(Guid lotId)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
