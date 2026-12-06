@@ -33,4 +33,16 @@ internal sealed class LocalDiskImageStorageService : IImageStorageService
 
         return (fileName, $"/uploads/lots/{lotId:D}/{fileName}");
     }
+
+    public Task DeleteLotImageAsync(Guid lotId, string fileName, CancellationToken ct = default)
+    {
+        var safeFileName = Path.GetFileName(fileName);
+        var fullPath = Path.Combine(_uploadsRoot, "lots", lotId.ToString("D"), safeFileName);
+        if (File.Exists(fullPath))
+        {
+            File.Delete(fullPath);
+        }
+
+        return Task.CompletedTask;
+    }
 }

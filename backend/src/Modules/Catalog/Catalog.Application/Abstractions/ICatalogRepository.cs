@@ -23,5 +23,6 @@ public interface ICatalogRepository
         CancellationToken ct = default);
     Task AddLotAsync(Lot lot, CancellationToken ct = default);
     Task AddLotImagesAsync(IEnumerable<LotImage> images, CancellationToken ct = default);
+    Task IncrementViewsAsync(Guid lotId, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
 }

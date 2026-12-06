@@ -83,6 +83,20 @@ public sealed record CreateLotRequest(
     DateTimeOffset EndsAt,
     bool SoftCloseEnabled = true);
 
+public sealed record UpdateLotRequest(
+    string Title,
+    string Description,
+    Guid CategoryId,
+    string ItemCondition,
+    Dictionary<string, string>? Attributes,
+    decimal StartPrice,
+    decimal BidStep,
+    decimal? ReservePrice,
+    decimal? BuyNowPrice,
+    DateTimeOffset? StartsAt,
+    DateTimeOffset EndsAt,
+    bool SoftCloseEnabled = true);
+
 public sealed record LotQueryParameters(
     string? Search,
     Guid? CategoryId,

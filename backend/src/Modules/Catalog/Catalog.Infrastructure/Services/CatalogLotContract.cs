@@ -76,6 +76,34 @@ internal sealed class CatalogLotContract : ICatalogLotContract
         return ToSnapshot(lot);
     }
 
+    public async Task EnsureLotStillActiveAndLeadingAsync(
+        Guid lotId,
+        uint expectedVersion,
+        Guid expectedWinnerId,
+        CancellationToken ct = default)
+    {
+        var lot = await _db.Lots
+            .AsNoTracking()
+            .Where(l => l.Id == lotId)
+            .Select(l => new { l.Version, l.CurrentWinnerId, l.Status, l.CurrentPrice })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new DomainException("Lot not found.", ErrorCodes.NotFound, 404);
+
+        if (lot.Status != LotStatus.Active)
+        {
+            throw new DomainException("This auction is not currently active.", ErrorCodes.AuctionNotActive, 400);
+        }
+
+        if (lot.Version != expectedVersion || lot.CurrentWinnerId != expectedWinnerId)
+        {
+            throw new DomainException(
+                "The lot was updated by another participant. Please refresh and try again.",
+                ErrorCodes.ConcurrencyConflict,
+                409,
+                new Dictionary<string, object?> { ["currentPrice"] = lot.CurrentPrice });
+        }
+    }
+
     private async Task SaveWithConcurrencyCheckAsync(Guid lotId, CancellationToken ct)
     {
         try

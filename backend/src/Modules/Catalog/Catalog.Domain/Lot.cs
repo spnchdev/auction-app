@@ -101,6 +101,58 @@ public sealed class Lot : Entity
         _images.Add(image);
     }
 
+    public LotImage RemoveImage(Guid imageId)
+    {
+        var image = _images.FirstOrDefault(i => i.Id == imageId)
+            ?? throw new DomainException("Image not found.", ErrorCodes.NotFound, 404);
+
+        _images.Remove(image);
+        return image;
+    }
+
+    public void UpdateDetails(
+        Guid categoryId,
+        string title,
+        string description,
+        ItemCondition itemCondition,
+        Dictionary<string, string>? attributes,
+        decimal startPrice,
+        decimal bidStep,
+        decimal? reservePrice,
+        decimal? buyNowPrice,
+        DateTimeOffset? startsAt,
+        DateTimeOffset endsAt,
+        bool softCloseEnabled,
+        DateTimeOffset now)
+    {
+        if ((Status == LotStatus.Active && BidsCount > 0) ||
+            Status is LotStatus.Ended or LotStatus.Sold or LotStatus.Unsold or LotStatus.Cancelled)
+        {
+            throw new DomainException(
+                "Cannot edit a lot that already has bids or has ended.",
+                ErrorCodes.AuctionNotActive,
+                400);
+        }
+
+        CategoryId = categoryId;
+        Title = title.Trim();
+        Description = description.Trim();
+        ItemCondition = itemCondition;
+        Attributes = attributes is null
+            ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(attributes, StringComparer.OrdinalIgnoreCase);
+        StartPrice = startPrice;
+        BidStep = bidStep;
+        CurrentPrice = startPrice;
+        ReservePrice = reservePrice;
+        BuyNowPrice = buyNowPrice;
+        SoftCloseEnabled = softCloseEnabled;
+        StartsAt = startsAt ?? StartsAt;
+        EndsAt = endsAt;
+        Status = StartsAt <= now ? LotStatus.Active : LotStatus.Scheduled;
+        RecalculatePopularityScore(now);
+    }
+
     public void Activate()
     {
         if (Status == LotStatus.Scheduled)

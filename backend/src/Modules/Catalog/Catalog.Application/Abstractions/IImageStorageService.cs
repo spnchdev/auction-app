@@ -10,4 +10,6 @@ public interface IImageStorageService
         string normalizedExtension,
         Stream content,
         CancellationToken ct = default);
+
+    Task DeleteLotImageAsync(Guid lotId, string fileName, CancellationToken ct = default);
 }

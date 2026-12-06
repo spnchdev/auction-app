@@ -23,6 +23,11 @@ public interface ICatalogLotContract
         Guid buyerId,
         decimal buyNowPrice,
         CancellationToken ct = default);
+    Task EnsureLotStillActiveAndLeadingAsync(
+        Guid lotId,
+        uint expectedVersion,
+        Guid expectedWinnerId,
+        CancellationToken ct = default);
 }
 
 public sealed record LotSnapshotDto(

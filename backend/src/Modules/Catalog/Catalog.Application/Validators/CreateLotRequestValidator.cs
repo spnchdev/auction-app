@@ -45,12 +45,18 @@ public sealed class CreateLotRequestValidator : AbstractValidator<CreateLotReque
             .When(x => x.BuyNowPrice.HasValue)
             .WithMessage("BuyNowPrice must be greater than StartPrice.");
 
+        RuleFor(x => x.BuyNowPrice)
+            .GreaterThanOrEqualTo(x => x.ReservePrice!.Value)
+            .When(x => x.BuyNowPrice.HasValue && x.ReservePrice.HasValue)
+            .WithMessage("BuyNowPrice must be greater than or equal to ReservePrice.");
+
         RuleFor(x => x.EndsAt)
             .Must((req, endsAt) =>
             {
-                var start = req.StartsAt ?? timeProvider.GetUtcNow();
-                return endsAt >= start.AddMinutes(1);
+                var now = timeProvider.GetUtcNow();
+                var start = req.StartsAt ?? now;
+                return endsAt >= start.AddMinutes(1) && endsAt >= now.AddMinutes(1);
             })
-            .WithMessage("EndsAt must be at least 1 minute after StartsAt.");
+            .WithMessage("EndsAt must be in the future and at least 1 minute after StartsAt.");
     }
 }

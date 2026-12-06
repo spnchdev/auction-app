@@ -140,6 +140,11 @@ internal sealed class CatalogRepository : ICatalogRepository
     public async Task AddLotImagesAsync(IEnumerable<LotImage> images, CancellationToken ct = default)
         => await _db.LotImages.AddRangeAsync(images, ct);
 
+    public Task IncrementViewsAsync(Guid lotId, CancellationToken ct = default)
+        => _db.Lots
+            .Where(l => l.Id == lotId)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.ViewsCount, l => l.ViewsCount + 1), ct);
+
     public Task SaveChangesAsync(CancellationToken ct = default)
         => _db.SaveChangesAsync(ct);
 }

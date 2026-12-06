@@ -16,17 +16,20 @@ public sealed class LotService
     private readonly ICatalogRepository _repository;
     private readonly IImageStorageService _imageStorage;
     private readonly IValidator<CreateLotRequest> _createValidator;
+    private readonly IValidator<UpdateLotRequest> _updateValidator;
     private readonly TimeProvider _timeProvider;
 
     public LotService(
         ICatalogRepository repository,
         IImageStorageService imageStorage,
         IValidator<CreateLotRequest> createValidator,
+        IValidator<UpdateLotRequest> updateValidator,
         TimeProvider timeProvider)
     {
         _repository = repository;
         _imageStorage = imageStorage;
         _createValidator = createValidator;
+        _updateValidator = updateValidator;
         _timeProvider = timeProvider;
     }
 
@@ -70,16 +73,20 @@ public sealed class LotService
         return new HotLotsResponse(ranked, now);
     }
 
-    public async Task<LotDetailDto> GetLotByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task<LotDetailDto> GetLotByIdAsync(
+        Guid id,
+        bool trackView = true,
+        CancellationToken ct = default)
     {
-        var lot = await _repository.GetLotForUpdateAsync(id, ct)
+        if (trackView)
+        {
+            await _repository.IncrementViewsAsync(id, ct);
+        }
+
+        var lot = await _repository.GetLotReadOnlyAsync(id, ct)
             ?? throw new DomainException("Lot not found.", ErrorCodes.NotFound, 404);
 
-        var now = _timeProvider.GetUtcNow();
-        lot.IncrementViews(now);
-        await _repository.SaveChangesAsync(ct);
-
-        return LotMapper.ToDetail(lot, now);
+        return LotMapper.ToDetail(lot, _timeProvider.GetUtcNow());
     }
 
     public async Task<LotDetailDto> CreateLotAsync(
@@ -118,6 +125,80 @@ public sealed class LotService
 
         var reloaded = await _repository.GetLotReadOnlyAsync(lot.Id, ct) ?? lot;
         return LotMapper.ToDetail(reloaded, now);
+    }
+
+    public async Task<LotDetailDto> UpdateLotAsync(
+        Guid lotId,
+        Guid userId,
+        UpdateLotRequest request,
+        CancellationToken ct = default)
+    {
+        await _updateValidator.ValidateAndThrowAsync(request, ct);
+
+        var lot = await _repository.GetLotForUpdateAsync(lotId, ct)
+            ?? throw new DomainException("Lot not found.", ErrorCodes.NotFound, 404);
+
+        if (lot.SellerId != userId)
+        {
+            throw new DomainException("Only the lot seller can update this lot.", ErrorCodes.Forbidden, 403);
+        }
+
+        if (!await _repository.CategoryExistsAsync(request.CategoryId, ct))
+        {
+            throw new DomainException("Category not found.", ErrorCodes.NotFound, 404);
+        }
+
+        var condition = Enum.Parse<ItemCondition>(request.ItemCondition, ignoreCase: true);
+        var now = _timeProvider.GetUtcNow();
+
+        lot.UpdateDetails(
+            request.CategoryId,
+            request.Title,
+            request.Description,
+            condition,
+            request.Attributes,
+            request.StartPrice,
+            request.BidStep,
+            request.ReservePrice,
+            request.BuyNowPrice,
+            request.StartsAt,
+            request.EndsAt,
+            request.SoftCloseEnabled,
+            now);
+
+        await _repository.SaveChangesAsync(ct);
+
+        var reloaded = await _repository.GetLotReadOnlyAsync(lot.Id, ct) ?? lot;
+        return LotMapper.ToDetail(reloaded, now);
+    }
+
+    public async Task CancelLotAsync(Guid lotId, Guid userId, CancellationToken ct = default)
+    {
+        var lot = await _repository.GetLotForUpdateAsync(lotId, ct)
+            ?? throw new DomainException("Lot not found.", ErrorCodes.NotFound, 404);
+
+        if (lot.SellerId != userId)
+        {
+            throw new DomainException("Only the lot seller can cancel this lot.", ErrorCodes.Forbidden, 403);
+        }
+
+        lot.Cancel();
+        await _repository.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteImageAsync(Guid lotId, Guid imageId, Guid userId, CancellationToken ct = default)
+    {
+        var lot = await _repository.GetLotForUpdateAsync(lotId, ct)
+            ?? throw new DomainException("Lot not found.", ErrorCodes.NotFound, 404);
+
+        if (lot.SellerId != userId)
+        {
+            throw new DomainException("Only the lot seller can delete lot images.", ErrorCodes.Forbidden, 403);
+        }
+
+        var removed = lot.RemoveImage(imageId);
+        await _repository.SaveChangesAsync(ct);
+        await _imageStorage.DeleteLotImageAsync(lotId, removed.FileName, ct);
     }
 
     public async Task<IReadOnlyList<LotImageDto>> UploadImagesAsync(
