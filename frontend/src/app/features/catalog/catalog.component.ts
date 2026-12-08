@@ -13,32 +13,32 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
   standalone: true,
   imports: [CommonModule, FormsModule, TranslatePipe, LotCardComponent],
   template: `
-    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div class="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-stone-200 pb-4">
+    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div class="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E0D8] pb-5">
         <div>
-          <h1 class="font-display text-3xl font-semibold text-stone-950">
+          <h1 class="font-display text-3xl font-medium text-[#171614]">
             {{ 'catalog.title' | translate }}
           </h1>
-          <p class="mt-1 font-mono text-xs text-stone-500 tabular-nums">
+          <p class="mt-1 font-mono text-xs text-[#6B655D] tabular-nums">
             {{ 'catalog.results' | translate: { count: totalCount() } }}
           </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-3">
           <button
             type="button"
             (click)="filtersOpen.set(!filtersOpen())"
-            class="rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 lg:hidden"
+            class="rounded-sm border border-[#D6D0C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#171614] lg:hidden"
           >
             {{ 'catalog.filters' | translate }}
           </button>
-          <label class="text-xs font-semibold uppercase tracking-wider text-stone-600">
+          <label class="text-xs font-medium uppercase tracking-wider text-[#6B655D]">
             {{ 'catalog.sortBy' | translate }}
           </label>
           <select
             [(ngModel)]="sortBy"
             (ngModelChange)="onFilterChange()"
-            class="rounded border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 focus:border-emerald-800 focus:outline-none"
+            class="rounded-sm border border-[#D6D0C4] bg-white px-3 py-1.5 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
           >
             <option value="popularity">{{ 'catalog.sortPopularity' | translate }}</option>
             <option value="endingSoon">{{ 'catalog.sortEndingSoon' | translate }}</option>
@@ -49,17 +49,17 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
         </div>
       </div>
 
-      <div class="grid gap-8 lg:grid-cols-12">
-        <aside class="lg:col-span-3" [class.hidden]="!filtersOpen()" class="lg:block">
-          <div class="rounded-lg border border-stone-200 bg-stone-100 p-4 space-y-4">
-            <div class="flex items-center justify-between">
-              <h2 class="text-xs font-bold uppercase tracking-wider text-stone-700">
+      <div class="grid gap-10 lg:grid-cols-12">
+        <aside class="lg:col-span-3 lg:block" [class.hidden]="!filtersOpen()">
+          <div class="space-y-6 border-r-0 border-[#E5E0D8] lg:border-r lg:pr-6">
+            <div class="flex items-center justify-between border-b border-[#E5E0D8] pb-2.5">
+              <h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B655D]">
                 {{ 'catalog.filters' | translate }}
               </h2>
               <button
                 type="button"
                 (click)="clearFilters()"
-                class="text-xs font-semibold text-emerald-800 hover:underline"
+                class="text-xs font-semibold text-[#14532D] hover:underline"
               >
                 {{ 'catalog.clearFilters' | translate }}
               </button>
@@ -71,18 +71,18 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
                 [(ngModel)]="search"
                 (ngModelChange)="searchInput$.next($event)"
                 [placeholder]="'catalog.search' | translate"
-                class="w-full rounded border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-emerald-800 focus:outline-none"
+                class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
               />
             </div>
 
             <div>
-              <label class="mb-1 block text-xs font-semibold text-stone-700">
+              <label class="mb-1.5 block text-xs font-semibold text-[#171614]">
                 {{ 'catalog.category' | translate }}
               </label>
               <select
                 [(ngModel)]="categoryId"
                 (ngModelChange)="onFilterChange()"
-                class="w-full rounded border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-emerald-800 focus:outline-none"
+                class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
               >
                 <option value="">{{ 'catalog.allCategories' | translate }}</option>
                 @for (cat of categories(); track cat.id) {
@@ -91,54 +91,54 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
               </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="mb-1 block text-xs font-semibold text-stone-700">
+                <label class="mb-1.5 block text-xs font-semibold text-[#171614]">
                   {{ 'catalog.minPrice' | translate }}
                 </label>
                 <input
                   type="number"
                   [(ngModel)]="minPrice"
                   (ngModelChange)="onFilterChange()"
-                  class="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
+                  class="w-full rounded-sm border border-[#D6D0C4] bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
                 />
               </div>
               <div>
-                <label class="mb-1 block text-xs font-semibold text-stone-700">
+                <label class="mb-1.5 block text-xs font-semibold text-[#171614]">
                   {{ 'catalog.maxPrice' | translate }}
                 </label>
                 <input
                   type="number"
                   [(ngModel)]="maxPrice"
                   (ngModelChange)="onFilterChange()"
-                  class="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
+                  class="w-full rounded-sm border border-[#D6D0C4] bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <span class="mb-2 block text-xs font-semibold text-stone-700">
+              <span class="mb-2.5 block text-xs font-semibold text-[#171614]">
                 {{ 'catalog.status' | translate }}
               </span>
-              <div class="space-y-1.5 text-sm text-stone-800">
-                <label class="flex items-center gap-2">
-                  <input type="checkbox" [(ngModel)]="statusActive" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
+              <div class="space-y-2 text-sm text-[#171614]">
+                <label class="flex items-center gap-2.5">
+                  <input type="checkbox" [(ngModel)]="statusActive" (ngModelChange)="onFilterChange()" class="accent-[#14532D]" />
                   {{ 'catalog.statusActive' | translate }}
                 </label>
-                <label class="flex items-center gap-2">
-                  <input type="checkbox" [(ngModel)]="statusScheduled" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
+                <label class="flex items-center gap-2.5">
+                  <input type="checkbox" [(ngModel)]="statusScheduled" (ngModelChange)="onFilterChange()" class="accent-[#14532D]" />
                   {{ 'catalog.statusScheduled' | translate }}
                 </label>
-                <label class="flex items-center gap-2">
-                  <input type="checkbox" [(ngModel)]="statusSold" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
+                <label class="flex items-center gap-2.5">
+                  <input type="checkbox" [(ngModel)]="statusSold" (ngModelChange)="onFilterChange()" class="accent-[#14532D]" />
                   {{ 'catalog.statusSold' | translate }}
                 </label>
-                <label class="flex items-center gap-2">
-                  <input type="checkbox" [(ngModel)]="statusUnsold" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
+                <label class="flex items-center gap-2.5">
+                  <input type="checkbox" [(ngModel)]="statusUnsold" (ngModelChange)="onFilterChange()" class="accent-[#14532D]" />
                   {{ 'catalog.statusUnsold' | translate }}
                 </label>
-                <label class="flex items-center gap-2">
-                  <input type="checkbox" [(ngModel)]="statusEnded" (ngModelChange)="onFilterChange()" class="accent-emerald-800" />
+                <label class="flex items-center gap-2.5">
+                  <input type="checkbox" [(ngModel)]="statusEnded" (ngModelChange)="onFilterChange()" class="accent-[#14532D]" />
                   {{ 'catalog.statusEnded' | translate }}
                 </label>
               </div>
@@ -148,30 +148,30 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
 
         <main class="lg:col-span-9">
           @if (loading()) {
-            <div class="py-12 text-center text-sm text-stone-500">{{ 'common.loading' | translate }}</div>
+            <div class="py-12 text-center text-sm text-[#6B655D]">{{ 'common.loading' | translate }}</div>
           } @else if (lots().length === 0) {
-            <div class="rounded-lg border border-stone-200 bg-white p-12 text-center text-sm text-stone-500">
+            <div class="border-b border-[#E5E0D8] py-16 text-center text-sm text-[#6B655D]">
               {{ 'home.emptyLots' | translate }}
             </div>
           } @else {
-            <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-              @for (lot of lots(); track lot.id) {
-                <app-lot-card [lot]="lot" />
+            <div class="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
+              @for (lot of lots(); track lot.id; let idx = $index) {
+                <app-lot-card [lot]="lot" [index]="(page - 1) * 12 + idx + 1" />
               }
             </div>
 
             @if (totalPages() > 1) {
-              <div class="mt-8 flex items-center justify-between border-t border-stone-200 pt-4">
+              <div class="mt-10 flex items-center justify-between border-t border-[#E5E0D8] pt-5">
                 <button
                   type="button"
                   [disabled]="page <= 1"
                   (click)="goToPage(page - 1)"
-                  class="rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 disabled:opacity-40"
+                  class="rounded-sm border border-[#D6D0C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#171614] hover:border-[#171614] disabled:opacity-40"
                 >
                   {{ 'catalog.prev' | translate }}
                 </button>
 
-                <span class="font-mono text-xs text-stone-600 tabular-nums">
+                <span class="font-mono text-xs text-[#6B655D] tabular-nums">
                   {{ 'catalog.pageOf' | translate: { page: page, total: totalPages() } }}
                 </span>
 
@@ -179,7 +179,7 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
                   type="button"
                   [disabled]="page >= totalPages()"
                   (click)="goToPage(page + 1)"
-                  class="rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 disabled:opacity-40"
+                  class="rounded-sm border border-[#D6D0C4] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#171614] hover:border-[#171614] disabled:opacity-40"
                 >
                   {{ 'catalog.next' | translate }}
                 </button>

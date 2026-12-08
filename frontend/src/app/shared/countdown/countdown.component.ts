@@ -9,18 +9,16 @@ import { ClockSyncService, CountdownSnapshot } from '../../core/services/clock-s
   imports: [CommonModule, TranslatePipe],
   template: `
     @if (snapshot().isExpired) {
-      <span class="inline-flex items-center rounded border border-stone-200 bg-stone-100 px-2 py-0.5 font-mono text-xs font-medium text-stone-600 tabular-nums">
+      <span class="font-mono text-xs font-medium text-[#6B655D] tabular-nums">
         {{ 'lot.ended' | translate }}
       </span>
     } @else {
       <span
-        class="inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums"
-        [class]="snapshot().isUrgent
-          ? 'border-amber-200 bg-amber-50 text-amber-900'
-          : 'border-stone-200 bg-stone-100 text-stone-800'"
+        class="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums"
+        [class]="snapshot().isUrgent ? 'text-[#9A3412] font-semibold' : 'text-[#6B655D]'"
       >
         @if (snapshot().isUrgent) {
-          <span class="h-1.5 w-1.5 rounded-full bg-amber-600"></span>
+          <span class="h-1.5 w-1.5 rounded-full bg-[#9A3412]"></span>
         }
         {{ snapshot().formatted }}
       </span>

@@ -6,10 +6,34 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --color-paper: #F7F5F0;
+  --color-surface: #FFFFFF;
+  --color-ink: #171614;
+  --color-ink-muted: #6B655D;
+  --color-rule: #E5E0D8;
+  --color-accent: #14532D;
+}
+
 .font-display {
   font-family: var(--font-display);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes modalReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-reveal {
+  animation: modalReveal 180ms ease-out;
 }

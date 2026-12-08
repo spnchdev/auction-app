@@ -16,21 +16,21 @@ import { ToastService } from '../../core/services/toast.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, TranslatePipe],
   template: `
-    <div class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <div class="mb-6 border-b border-stone-200 pb-4">
-        <h1 class="font-display text-3xl font-semibold text-stone-950">
+    <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <div class="mb-6 border-b border-[#E5E0D8] pb-4">
+        <h1 class="font-display text-3xl font-medium text-[#171614]">
           {{ (isEditMode() ? 'create.editTitle' : 'create.title') | translate }}
         </h1>
-        <p class="mt-1 text-sm text-stone-600">{{ 'create.subtitle' | translate }}</p>
+        <p class="mt-1 text-sm text-[#6B655D]">{{ 'create.subtitle' | translate }}</p>
       </div>
 
       @if (errorMessage()) {
-        <div class="mb-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div class="mb-4 rounded-sm border border-[#9A3412]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#9A3412]">
           {{ errorMessage() }}
         </div>
       }
 
-      <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-6 rounded-lg border border-stone-200 bg-white p-6">
+      <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-6 rounded-sm border border-[#E5E0D8] bg-white p-6">
         <div>
           <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-600">
             {{ 'create.lotTitle' | translate }}
@@ -257,7 +257,7 @@ import { ToastService } from '../../core/services/toast.service';
           <button
             type="submit"
             [disabled]="form.invalid || submitting()"
-            class="rounded bg-emerald-800 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
+            class="rounded-sm bg-[#14532D] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0F3D21] disabled:opacity-50"
           >
             {{ (isEditMode() ? 'create.saveChanges' : 'create.publish') | translate }}
           </button>

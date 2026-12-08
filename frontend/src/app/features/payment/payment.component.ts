@@ -16,15 +16,15 @@ import { ToastService } from '../../core/services/toast.service';
   imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe],
   template: `
     <div class="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <h1 class="font-display mb-6 text-3xl font-semibold text-stone-950">
+      <h1 class="font-display mb-6 text-3xl font-medium text-[#171614]">
         {{ 'payment.title' | translate }}
       </h1>
 
       @if (loading()) {
-        <div class="py-12 text-center text-sm text-stone-500">{{ 'common.loading' | translate }}</div>
+        <div class="py-12 text-center text-sm text-[#6B655D]">{{ 'common.loading' | translate }}</div>
       } @else {
         @if (invoice(); as inv) {
-          <div class="mb-6 rounded-lg border border-stone-200 bg-stone-100 p-5">
+          <div class="mb-6 rounded-sm border border-[#E5E0D8] bg-white p-5">
             <h2 class="mb-3 text-xs font-bold uppercase tracking-wider text-stone-600">
               {{ 'payment.orderSummary' | translate }}
             </h2>
@@ -131,7 +131,7 @@ import { ToastService } from '../../core/services/toast.service';
                 <button
                   type="submit"
                   [disabled]="form.invalid || submitting()"
-                  class="rounded bg-emerald-800 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
+                  class="rounded-sm bg-[#14532D] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0F3D21] disabled:opacity-50"
                 >
                   {{ 'payment.confirm' | translate }}
                 </button>

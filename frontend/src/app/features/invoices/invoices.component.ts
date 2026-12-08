@@ -19,9 +19,9 @@ import { ToastService } from '../../core/services/toast.service';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
   template: `
-    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div class="mb-6 border-b border-stone-200 pb-4">
-        <h1 class="font-display text-3xl font-semibold text-stone-950">
+    <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <div class="mb-6 border-b border-[#E5E0D8] pb-4">
+        <h1 class="font-display text-3xl font-medium text-[#171614]">
           {{ 'invoices.title' | translate }}
         </h1>
       </div>
@@ -105,8 +105,8 @@ import { ToastService } from '../../core/services/toast.service';
       }
 
       @if (selectedDetail(); as detail) {
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 px-4">
-          <div class="w-full max-w-lg rounded-lg border border-stone-200 bg-white p-6">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#171614]/50 px-4">
+          <div class="animate-reveal w-full max-w-lg rounded-sm border border-[#E5E0D8] bg-white p-6">
             <div class="mb-4 flex items-center justify-between border-b border-stone-100 pb-3">
               <h2 class="font-display text-xl font-semibold text-stone-950">
                 {{ 'invoices.detailsTitle' | translate }}
@@ -163,8 +163,8 @@ import { ToastService } from '../../core/services/toast.service';
       }
 
       @if (shippingInvoiceId(); as targetId) {
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 px-4">
-          <div class="w-full max-w-md rounded-lg border border-stone-200 bg-white p-6">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#171614]/50 px-4">
+          <div class="animate-reveal w-full max-w-md rounded-sm border border-[#E5E0D8] bg-white p-6">
             <h2 class="font-display mb-4 text-xl font-semibold text-stone-950">
               {{ 'invoices.shipItem' | translate }}
             </h2>

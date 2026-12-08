@@ -20,46 +20,46 @@ import { ToastService } from '../../core/services/toast.service';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
   template: `
-    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4">
-        <h1 class="font-display text-3xl font-semibold text-stone-950">
+    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E0D8] pb-4">
+        <h1 class="font-display text-3xl font-medium text-[#171614]">
           {{ 'profile.title' | translate }}
         </h1>
-        <a routerLink="/lots/create" class="rounded bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900">
+        <a routerLink="/lots/create" class="rounded-sm bg-[#14532D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0F3D21]">
           {{ 'nav.createLot' | translate }}
         </a>
       </div>
 
       <div class="grid gap-8 lg:grid-cols-12">
         <aside class="lg:col-span-3">
-          <div class="space-y-1 rounded-lg border border-stone-200 bg-white p-2 text-sm font-medium">
+          <div class="space-y-1 rounded-sm border border-[#E5E0D8] bg-white p-2 text-sm font-medium">
             <button
               type="button"
               (click)="activeTab.set('overview')"
-              class="block w-full rounded px-3 py-2 text-left"
-              [class]="activeTab() === 'overview' ? 'bg-stone-950 text-white' : 'text-stone-700 hover:bg-stone-100'"
+              class="block w-full rounded-sm px-3 py-2 text-left"
+              [class]="activeTab() === 'overview' ? 'bg-[#171614] text-white' : 'text-[#6B655D] hover:bg-[#F7F5F0] hover:text-[#171614]'"
             >
               {{ 'profile.tabOverview' | translate }}
             </button>
             <button
               type="button"
               (click)="activeTab.set('bids')"
-              class="block w-full rounded px-3 py-2 text-left"
-              [class]="activeTab() === 'bids' ? 'bg-stone-950 text-white' : 'text-stone-700 hover:bg-stone-100'"
+              class="block w-full rounded-sm px-3 py-2 text-left"
+              [class]="activeTab() === 'bids' ? 'bg-[#171614] text-white' : 'text-[#6B655D] hover:bg-[#F7F5F0] hover:text-[#171614]'"
             >
               {{ 'profile.tabBids' | translate }}
             </button>
             <button
               type="button"
               (click)="activeTab.set('lots')"
-              class="block w-full rounded px-3 py-2 text-left"
-              [class]="activeTab() === 'lots' ? 'bg-stone-950 text-white' : 'text-stone-700 hover:bg-stone-100'"
+              class="block w-full rounded-sm px-3 py-2 text-left"
+              [class]="activeTab() === 'lots' ? 'bg-[#171614] text-white' : 'text-[#6B655D] hover:bg-[#F7F5F0] hover:text-[#171614]'"
             >
               {{ 'profile.tabLots' | translate }}
             </button>
             <a
               routerLink="/profile/invoices"
-              class="block w-full rounded px-3 py-2 text-left text-stone-700 hover:bg-stone-100"
+              class="block w-full rounded-sm px-3 py-2 text-left text-[#6B655D] hover:bg-[#F7F5F0] hover:text-[#171614]"
             >
               {{ 'profile.tabInvoices' | translate }} →
             </a>
@@ -98,7 +98,7 @@ import { ToastService } from '../../core/services/toast.service';
                     <button
                       type="button"
                       (click)="deposit()"
-                      class="shrink-0 rounded bg-emerald-800 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                      class="shrink-0 rounded-sm bg-[#14532D] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#0F3D21]"
                     >
                       {{ 'profile.confirmDeposit' | translate }}
                     </button>

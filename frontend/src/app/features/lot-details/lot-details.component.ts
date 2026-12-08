@@ -19,260 +19,253 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, TranslatePipe, CountdownComponent],
   template: `
-    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       @if (loading()) {
-        <div class="py-16 text-center text-sm text-stone-500">{{ 'common.loading' | translate }}</div>
+        <div class="py-16 text-center text-sm text-[#6B655D]">{{ 'common.loading' | translate }}</div>
       } @else {
         @if (lot(); as item) {
-        <div class="grid gap-8 lg:grid-cols-12">
-          <div class="space-y-6 lg:col-span-7">
-            <div class="overflow-hidden rounded-lg border border-stone-200 bg-white">
-              <div class="aspect-[16/11] bg-stone-100">
-                @if (selectedImageUrl()) {
-                  <img [src]="imageUrl(selectedImageUrl()!)" [alt]="item.title" class="h-full w-full object-contain" />
-                } @else {
-                  <div class="flex h-full w-full items-center justify-center text-xs uppercase tracking-widest text-stone-400">
-                    {{ categoryName(item) }}
-                  </div>
-                }
-              </div>
-
-              @if (item.images.length > 1) {
-                <div class="flex gap-2 border-t border-stone-200 bg-stone-50 p-3">
-                  @for (img of item.images; track img.id) {
-                    <button
-                      type="button"
-                      (click)="selectedImageUrl.set(img.url)"
-                      class="h-16 w-20 overflow-hidden rounded border"
-                      [class]="selectedImageUrl() === img.url ? 'border-emerald-800 ring-1 ring-emerald-800' : 'border-stone-200'"
-                    >
-                      <img [src]="imageUrl(img.url)" [alt]="item.title" class="h-full w-full object-cover" />
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-
-            <div class="rounded-lg border border-stone-200 bg-white p-6">
-              <div class="mb-3 flex flex-wrap items-center gap-2 text-xs">
-                <span class="rounded border border-stone-200 bg-stone-100 px-2.5 py-0.5 font-semibold uppercase tracking-wider text-stone-700">
-                  {{ categoryName(item) }}
-                </span>
-                <span class="rounded border border-stone-200 bg-stone-50 px-2.5 py-0.5 font-medium text-stone-700">
-                  {{ 'lot.condition' | translate }}: {{ ('condition.' + item.itemCondition) | translate }}
-                </span>
-                <span class="rounded border border-stone-200 bg-stone-50 px-2.5 py-0.5 font-mono text-stone-600 tabular-nums">
-                  {{ item.viewsCount }} {{ 'lot.viewsCount' | translate }}
-                </span>
-              </div>
-
-              <h1 class="font-display mb-4 text-3xl font-semibold text-stone-950">{{ item.title }}</h1>
-
-              <h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-stone-600">
-                {{ 'lot.description' | translate }}
-              </h2>
-              <p class="whitespace-pre-line text-sm leading-relaxed text-stone-700">{{ item.description }}</p>
-
-              @if (attributeEntries(item).length > 0) {
-                <div class="mt-6 border-t border-stone-100 pt-5">
-                  <h2 class="mb-3 text-xs font-bold uppercase tracking-wider text-stone-600">
-                    {{ 'lot.specifications' | translate }}
-                  </h2>
-                  <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                    @for (entry of attributeEntries(item); track entry[0]) {
-                      <div class="flex justify-between border-b border-stone-100 py-1.5">
-                        <dt class="text-stone-500">{{ entry[0] }}</dt>
-                        <dd class="font-medium text-stone-900">{{ entry[1] }}</dd>
-                      </div>
-                    }
-                  </dl>
-                </div>
-              }
-            </div>
-          </div>
-
-          <div class="lg:col-span-5">
-            <div class="sticky top-20 space-y-5">
-              <div class="rounded-lg border border-stone-200 bg-white p-6">
-                <div class="mb-4 flex items-center justify-between border-b border-stone-100 pb-3">
-                  <div class="flex items-center gap-2">
-                    <span
-                      class="h-2 w-2 rounded-full"
-                      [class]="signalr.connected() ? 'bg-emerald-600' : 'bg-stone-400'"
-                    ></span>
-                    <span class="font-mono text-xs font-semibold uppercase tracking-wider text-stone-700">
-                      {{ item.status === 'Active' ? ('lot.live' | translate) : (('status.' + item.status) | translate) }}
-                    </span>
-                  </div>
-                  <app-countdown [endsAt]="item.endsAt" />
-                </div>
-
-                <div class="mb-4 flex items-baseline justify-between">
-                  <div>
-                    <div class="text-xs uppercase tracking-wider text-stone-500">{{ 'lot.currentBid' | translate }}</div>
-                    <div
-                      class="font-mono text-3xl font-bold text-stone-950 tabular-nums transition-colors"
-                      [class.text-emerald-800]="priceFlash()"
-                    >
-                      \${{ item.currentPrice | number: '1.2-2' }}
-                    </div>
-                  </div>
-                  <div class="text-right font-mono text-xs text-stone-600 tabular-nums">
-                    <div>{{ item.bidsCount }} {{ 'lot.bidsCount' | translate }}</div>
-                    <div>{{ 'lot.bidStep' | translate }}: \${{ item.bidStep | number: '1.2-2' }}</div>
-                  </div>
-                </div>
-
-                <div class="mb-4 flex flex-wrap gap-2">
-                  @if (item.softCloseEnabled) {
-                    <span class="rounded border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-                      {{ 'lot.softClose' | translate }}
-                    </span>
-                  }
-                  <span class="rounded border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-xs font-medium text-stone-700">
-                    @if (!item.hasReservePrice) {
-                      {{ 'lot.noReserve' | translate }}
-                    } @else if (item.reserveMet) {
-                      {{ 'lot.reserveMet' | translate }}
-                    } @else {
-                      {{ 'lot.reserveNotMet' | translate }}
-                    }
-                  </span>
-                </div>
-
-                @if (conflictBanner()) {
-                  <div class="mb-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
-                    {{ conflictBanner() }}
-                  </div>
-                }
-                @if (errorMessage()) {
-                  <div class="mb-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
-                    {{ errorMessage() }}
-                  </div>
-                }
-
-                @if (item.status === 'Active') {
-                  @if (!auth.isAuthenticated()) {
-                    <a
-                      routerLink="/login"
-                      [queryParams]="{ returnUrl: '/lots/' + item.id }"
-                      class="block w-full rounded bg-emerald-800 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-900"
-                    >
-                      {{ 'lot.signInToBid' | translate }}
-                    </a>
-                  } @else if (isSeller(item)) {
-                    <div class="rounded border border-stone-200 bg-stone-100 px-4 py-3 text-center text-xs font-medium text-stone-700">
-                      {{ 'lot.ownLotNotice' | translate }}
-                    </div>
+          <div class="grid gap-10 lg:grid-cols-12">
+            <div class="space-y-8 lg:col-span-7">
+              <div>
+                <div class="aspect-[4/3] overflow-hidden bg-[#ECE8E0]">
+                  @if (selectedImageUrl()) {
+                    <img [src]="imageUrl(selectedImageUrl()!)" [alt]="item.title" class="h-full w-full object-contain" />
                   } @else {
-                    <div class="space-y-4">
-                      <div>
-                        <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-600">
-                          {{ 'lot.yourBid' | translate }}
-                        </label>
-                        <div class="flex gap-2">
-                          <input
-                            type="number"
-                            [(ngModel)]="manualBidAmount"
-                            class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            [disabled]="submitting()"
-                            (click)="submitManualBid()"
-                            class="shrink-0 rounded bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
-                          >
-                            {{ 'lot.placeBid' | translate }}
-                          </button>
-                        </div>
-                        <p class="mt-1 font-mono text-xs text-stone-500 tabular-nums">
-                          {{ 'lot.minNext' | translate: { amount: '$' + item.minNextBid.toFixed(2) } }}
-                        </p>
-                      </div>
-
-                      @if (item.buyNowPrice && item.currentPrice < item.buyNowPrice) {
-                        <button
-                          type="button"
-                          [disabled]="submitting()"
-                          (click)="executeBuyNow()"
-                          class="w-full rounded border border-stone-950 bg-stone-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-                        >
-                          {{ 'lot.buyNow' | translate: { amount: '$' + item.buyNowPrice.toFixed(2) } }}
-                        </button>
-                      }
-
-                      <div class="border-t border-stone-100 pt-4">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-stone-700">
-                          {{ 'lot.proxyTitle' | translate }}
-                        </h3>
-                        <p class="mt-1 text-xs text-stone-500">{{ 'lot.proxyHint' | translate }}</p>
-                        <div class="mt-2 flex gap-2">
-                          <input
-                            type="number"
-                            [(ngModel)]="proxyMaxAmount"
-                            [placeholder]="'lot.proxyMax' | translate"
-                            class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            [disabled]="submitting()"
-                            (click)="submitProxyBid()"
-                            class="shrink-0 rounded border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-900 hover:bg-stone-100 disabled:opacity-50"
-                          >
-                            {{ 'lot.setProxy' | translate }}
-                          </button>
-                        </div>
-                      </div>
+                    <div class="flex h-full w-full items-center justify-center font-mono text-xs uppercase tracking-[0.2em] text-[#6B655D]">
+                      {{ categoryName(item) }}
                     </div>
                   }
+                </div>
+
+                @if (item.images.length > 1) {
+                  <div class="mt-3 flex gap-2.5">
+                    @for (img of item.images; track img.id) {
+                      <button
+                        type="button"
+                        (click)="selectedImageUrl.set(img.url)"
+                        class="h-16 w-20 overflow-hidden border transition-colors"
+                        [class]="selectedImageUrl() === img.url ? 'border-[#171614]' : 'border-[#E5E0D8] opacity-75 hover:opacity-100'"
+                      >
+                        <img [src]="imageUrl(img.url)" [alt]="item.title" class="h-full w-full object-cover" />
+                      </button>
+                    }
+                  </div>
                 }
               </div>
 
-              <div class="rounded-lg border border-stone-200 bg-white p-5">
-                <h2 class="mb-3 text-xs font-bold uppercase tracking-wider text-stone-700">
-                  {{ 'lot.recentBids' | translate }}
+              <div class="border-t border-[#E5E0D8] pt-6">
+                <div class="mb-3 flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-wider text-[#6B655D]">
+                  <span>{{ categoryName(item) }}</span>
+                  <span>·</span>
+                  <span>{{ 'lot.condition' | translate }}: {{ ('condition.' + item.itemCondition) | translate }}</span>
+                  <span>·</span>
+                  <span class="tabular-nums">{{ item.viewsCount }} {{ 'lot.viewsCount' | translate }}</span>
+                </div>
+
+                <h1 class="font-display mb-5 text-3xl font-medium leading-tight text-[#171614] sm:text-4xl">
+                  {{ item.title }}
+                </h1>
+
+                <h2 class="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B655D]">
+                  {{ 'lot.description' | translate }}
                 </h2>
-                @if (bids().length === 0) {
-                  <p class="text-xs text-stone-500">{{ 'lot.noBids' | translate }}</p>
-                } @else {
-                  <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
-                      <thead class="border-b border-stone-200 text-stone-500">
-                        <tr>
-                          <th class="pb-2 font-semibold">{{ 'lot.bidder' | translate }}</th>
-                          <th class="pb-2 font-semibold">{{ 'lot.amount' | translate }}</th>
-                          <th class="pb-2 font-semibold">{{ 'lot.type' | translate }}</th>
-                          <th class="pb-2 text-right font-semibold">{{ 'lot.time' | translate }}</th>
-                        </tr>
-                      </thead>
-                      <tbody class="divide-y divide-stone-100">
-                        @for (b of bids(); track b.id) {
-                          <tr>
-                            <td class="py-2 font-mono text-stone-700">{{ b.maskedBidder }}</td>
-                            <td class="py-2 font-mono font-semibold text-stone-950 tabular-nums">
-                              \${{ b.amount | number: '1.2-2' }}
-                            </td>
-                            <td class="py-2">
-                              <span
-                                class="rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                                [class]="b.isAutoBid ? 'bg-stone-100 text-stone-700' : 'bg-emerald-50 text-emerald-800'"
-                              >
-                                {{ (b.isAutoBid ? 'lot.auto' : 'lot.manual') | translate }}
-                              </span>
-                            </td>
-                            <td class="py-2 text-right font-mono text-stone-500 tabular-nums">
-                              {{ b.createdAt | date: 'shortTime' }}
-                            </td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
+                <p class="whitespace-pre-line text-sm leading-relaxed text-[#2C2A27]">{{ item.description }}</p>
+
+                @if (attributeEntries(item).length > 0) {
+                  <div class="mt-8 border-t border-[#E5E0D8] pt-6">
+                    <h2 class="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B655D]">
+                      {{ 'lot.specifications' | translate }}
+                    </h2>
+                    <dl class="grid grid-cols-1 gap-x-8 text-sm sm:grid-cols-2">
+                      @for (entry of attributeEntries(item); track entry[0]) {
+                        <div class="flex justify-between border-b border-[#E5E0D8] py-2">
+                          <dt class="text-[#6B655D]">{{ entry[0] }}</dt>
+                          <dd class="font-medium text-[#171614]">{{ entry[1] }}</dd>
+                        </div>
+                      }
+                    </dl>
                   </div>
                 }
               </div>
             </div>
+
+            <div class="lg:col-span-5">
+              <div class="sticky top-20 space-y-6">
+                <div class="rounded-sm border border-[#E5E0D8] bg-white p-6">
+                  <div class="mb-5 flex items-center justify-between border-b border-[#E5E0D8] pb-3.5">
+                    <div class="flex items-center gap-2">
+                      <span
+                        class="h-2 w-2 rounded-full"
+                        [class]="signalr.connected() ? 'bg-[#14532D]' : 'bg-[#C8C1B6]'"
+                      ></span>
+                      <span class="font-mono text-xs font-semibold uppercase tracking-wider text-[#171614]">
+                        {{ item.status === 'Active' ? ('lot.live' | translate) : (('status.' + item.status) | translate) }}
+                      </span>
+                    </div>
+                    <app-countdown [endsAt]="item.endsAt" />
+                  </div>
+
+                  <div class="mb-5 flex items-baseline justify-between">
+                    <div>
+                      <div class="font-mono text-[11px] uppercase tracking-wider text-[#6B655D]">
+                        {{ 'lot.currentBid' | translate }}
+                      </div>
+                      <div
+                        class="font-mono text-3xl font-semibold text-[#171614] tabular-nums transition-colors duration-300"
+                        [class.text-[#14532D]]="priceFlash()"
+                      >
+                        \${{ item.currentPrice | number: '1.2-2' }}
+                      </div>
+                    </div>
+                    <div class="text-right font-mono text-xs text-[#6B655D] tabular-nums">
+                      <div>{{ item.bidsCount }} {{ 'lot.bidsCount' | translate }}</div>
+                      <div>{{ 'lot.bidStep' | translate }}: \${{ item.bidStep | number: '1.2-2' }}</div>
+                    </div>
+                  </div>
+
+                  <div class="mb-5 flex flex-wrap gap-4 border-y border-[#E5E0D8] py-2.5 font-mono text-[11px] text-[#6B655D]">
+                    @if (item.softCloseEnabled) {
+                      <span>{{ 'lot.softClose' | translate }}</span>
+                    }
+                    <span>
+                      @if (!item.hasReservePrice) {
+                        {{ 'lot.noReserve' | translate }}
+                      } @else if (item.reserveMet) {
+                        {{ 'lot.reserveMet' | translate }}
+                      } @else {
+                        {{ 'lot.reserveNotMet' | translate }}
+                      }
+                    </span>
+                  </div>
+
+                  @if (conflictBanner()) {
+                    <div class="mb-4 rounded-sm border border-[#9A3412]/30 bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#9A3412]">
+                      {{ conflictBanner() }}
+                    </div>
+                  }
+                  @if (errorMessage()) {
+                    <div class="mb-4 rounded-sm border border-[#9A3412]/30 bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#9A3412]">
+                      {{ errorMessage() }}
+                    </div>
+                  }
+
+                  @if (item.status === 'Active') {
+                    @if (!auth.isAuthenticated()) {
+                      <a
+                        routerLink="/login"
+                        [queryParams]="{ returnUrl: '/lots/' + item.id }"
+                        class="block w-full rounded-sm bg-[#14532D] px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#0F3D21]"
+                      >
+                        {{ 'lot.signInToBid' | translate }}
+                      </a>
+                    } @else if (isSeller(item)) {
+                      <div class="rounded-sm border border-[#E5E0D8] bg-[#F7F5F0] px-4 py-3 text-center text-xs font-medium text-[#6B655D]">
+                        {{ 'lot.ownLotNotice' | translate }}
+                      </div>
+                    } @else {
+                      <div class="space-y-4">
+                        <div>
+                          <label class="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6B655D]">
+                            {{ 'lot.yourBid' | translate }}
+                          </label>
+                          <div class="flex gap-2">
+                            <input
+                              type="number"
+                              [(ngModel)]="manualBidAmount"
+                              class="w-full rounded-sm border border-[#D6D0C4] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              [disabled]="submitting()"
+                              (click)="submitManualBid()"
+                              class="shrink-0 rounded-sm bg-[#14532D] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0F3D21] disabled:opacity-50"
+                            >
+                              {{ 'lot.placeBid' | translate }}
+                            </button>
+                          </div>
+                          <p class="mt-1.5 font-mono text-xs text-[#6B655D] tabular-nums">
+                            {{ 'lot.minNext' | translate: { amount: '$' + item.minNextBid.toFixed(2) } }}
+                          </p>
+                        </div>
+
+                        @if (item.buyNowPrice && item.currentPrice < item.buyNowPrice) {
+                          <button
+                            type="button"
+                            [disabled]="submitting()"
+                            (click)="executeBuyNow()"
+                            class="w-full rounded-sm bg-[#171614] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2C2A27] disabled:opacity-50"
+                          >
+                            {{ 'lot.buyNow' | translate: { amount: '$' + item.buyNowPrice.toFixed(2) } }}
+                          </button>
+                        }
+
+                        <div class="border-t border-[#E5E0D8] pt-4">
+                          <h3 class="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#171614]">
+                            {{ 'lot.proxyTitle' | translate }}
+                          </h3>
+                          <p class="mt-1 text-xs text-[#6B655D]">{{ 'lot.proxyHint' | translate }}</p>
+                          <div class="mt-2.5 flex gap-2">
+                            <input
+                              type="number"
+                              [(ngModel)]="proxyMaxAmount"
+                              [placeholder]="'lot.proxyMax' | translate"
+                              class="w-full rounded-sm border border-[#D6D0C4] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              [disabled]="submitting()"
+                              (click)="submitProxyBid()"
+                              class="shrink-0 rounded-sm border border-[#D6D0C4] bg-white px-4 py-2 text-xs font-semibold text-[#171614] hover:border-[#171614] disabled:opacity-50"
+                            >
+                              {{ 'lot.setProxy' | translate }}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  }
+                </div>
+
+                <div class="rounded-sm border border-[#E5E0D8] bg-white p-5">
+                  <h2 class="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B655D]">
+                    {{ 'lot.recentBids' | translate }}
+                  </h2>
+                  @if (bids().length === 0) {
+                    <p class="text-xs text-[#6B655D]">{{ 'lot.noBids' | translate }}</p>
+                  } @else {
+                    <div class="overflow-x-auto">
+                      <table class="w-full text-left text-xs">
+                        <thead class="border-b border-[#E5E0D8] text-[#6B655D]">
+                          <tr>
+                            <th class="pb-2 font-medium">{{ 'lot.bidder' | translate }}</th>
+                            <th class="pb-2 font-medium">{{ 'lot.amount' | translate }}</th>
+                            <th class="pb-2 font-medium">{{ 'lot.type' | translate }}</th>
+                            <th class="pb-2 text-right font-medium">{{ 'lot.time' | translate }}</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#F0ECE4]">
+                          @for (b of bids(); track b.id) {
+                            <tr>
+                              <td class="py-2.5 font-mono text-[#171614]">{{ b.maskedBidder }}</td>
+                              <td class="py-2.5 font-mono font-semibold text-[#171614] tabular-nums">
+                                \${{ b.amount | number: '1.2-2' }}
+                              </td>
+                              <td class="py-2.5 font-mono text-[11px] text-[#6B655D]">
+                                {{ (b.isAutoBid ? 'lot.auto' : 'lot.manual') | translate }}
+                              </td>
+                              <td class="py-2.5 text-right font-mono text-[#6B655D] tabular-nums">
+                                {{ b.createdAt | date: 'shortTime' }}
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
         }
       }
     </div>
