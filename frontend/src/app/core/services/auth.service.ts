@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
@@ -19,7 +19,13 @@ export class AuthService {
 
   constructor() {
     if (this.token()) {
-      this.refreshProfile().subscribe({ error: () => this.clearSession() });
+      this.refreshProfile().subscribe({
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse && err.status === 401) {
+            this.clearSession();
+          }
+        }
+      });
     }
   }
 

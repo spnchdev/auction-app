@@ -37,36 +37,36 @@ import { ToastService } from '../../core/services/toast.service';
           <table class="w-full text-left text-sm">
             <thead class="border-b border-stone-200 bg-stone-100 text-xs uppercase tracking-wider text-stone-600">
               <tr>
-                <th class="px-4 py-3">{{ 'invoices.number' | translate }}</th>
-                <th class="px-4 py-3">{{ 'invoices.lot' | translate }}</th>
-                <th class="px-4 py-3">{{ 'invoices.role' | translate }}</th>
-                <th class="px-4 py-3">{{ 'invoices.finalBid' | translate }}</th>
-                <th class="px-4 py-3">{{ 'invoices.fee' | translate }}</th>
-                <th class="px-4 py-3">{{ 'invoices.total' | translate }}</th>
-                <th class="px-4 py-3">{{ 'invoices.status' | translate }}</th>
-                <th class="px-4 py-3 text-right">{{ 'invoices.actions' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3">{{ 'invoices.number' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3">{{ 'invoices.lot' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3">{{ 'invoices.role' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3">{{ 'invoices.finalBid' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3">{{ 'invoices.fee' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3">{{ 'invoices.total' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3">{{ 'invoices.status' | translate }}</th>
+                <th class="whitespace-nowrap px-4 py-3 text-right">{{ 'invoices.actions' | translate }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-stone-100">
               @for (inv of invoices(); track inv.id) {
                 <tr>
-                  <td class="px-4 py-3 font-mono text-xs font-semibold text-stone-800">{{ inv.invoiceNumber }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-stone-800">{{ inv.invoiceNumber }}</td>
                   <td class="px-4 py-3 font-medium text-stone-950">{{ inv.lotTitle }}</td>
-                  <td class="px-4 py-3 text-xs text-stone-600">{{ ('role.' + inv.role) | translate }}</td>
-                  <td class="px-4 py-3 font-mono tabular-nums">\${{ inv.finalBidAmount | number: '1.2-2' }}</td>
-                  <td class="px-4 py-3 font-mono text-stone-600 tabular-nums">\${{ inv.platformFee | number: '1.2-2' }}</td>
-                  <td class="px-4 py-3 font-mono font-semibold tabular-nums">\${{ inv.totalAmount | number: '1.2-2' }}</td>
-                  <td class="px-4 py-3">
-                    <span class="rounded border px-2 py-0.5 text-xs font-semibold" [class]="statusClass(inv.status)">
+                  <td class="whitespace-nowrap px-4 py-3 text-xs text-stone-600">{{ ('role.' + inv.role) | translate }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 font-mono tabular-nums">\${{ inv.finalBidAmount | number: '1.2-2' }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 font-mono text-stone-600 tabular-nums">\${{ inv.platformFee | number: '1.2-2' }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold tabular-nums">\${{ inv.totalAmount | number: '1.2-2' }}</td>
+                  <td class="whitespace-nowrap px-4 py-3">
+                    <span class="inline-block whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold" [class]="statusClass(inv.status)">
                       {{ ('status.' + inv.status) | translate }}
                     </span>
                   </td>
-                  <td class="px-4 py-3 text-right">
+                  <td class="whitespace-nowrap px-4 py-3 text-right">
                     <div class="inline-flex items-center gap-2">
                       <button
                         type="button"
                         (click)="openDetails(inv.id)"
-                        class="rounded border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100"
+                        class="whitespace-nowrap rounded border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100"
                       >
                         {{ 'invoices.details' | translate }}
                       </button>
@@ -74,7 +74,7 @@ import { ToastService } from '../../core/services/toast.service';
                       @if (inv.role === 'Buyer' && inv.status === 'Unpaid') {
                         <a
                           [routerLink]="['/invoices', inv.id, 'pay']"
-                          class="inline-block rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                          class="inline-block whitespace-nowrap rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
                         >
                           {{ 'invoices.payNow' | translate }}
                         </a>
@@ -82,7 +82,7 @@ import { ToastService } from '../../core/services/toast.service';
                         <button
                           type="button"
                           (click)="shippingInvoiceId.set(inv.id)"
-                          class="rounded bg-stone-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                          class="whitespace-nowrap rounded bg-stone-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
                         >
                           {{ 'invoices.shipItem' | translate }}
                         </button>
@@ -90,7 +90,7 @@ import { ToastService } from '../../core/services/toast.service';
                         <button
                           type="button"
                           (click)="confirmDelivery(inv.id)"
-                          class="rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                          class="whitespace-nowrap rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
                         >
                           {{ 'invoices.confirmDelivery' | translate }}
                         </button>

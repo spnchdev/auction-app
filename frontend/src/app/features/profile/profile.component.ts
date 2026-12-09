@@ -231,7 +231,7 @@ import { ToastService } from '../../core/services/toast.service';
                           <td class="py-3 font-mono font-semibold tabular-nums">\${{ bid.currentPrice | number: '1.2-2' }}</td>
                           <td class="py-3">
                             <span
-                              class="rounded border px-2 py-0.5 text-xs font-semibold"
+                              class="inline-block whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold"
                               [class]="bid.status === 'Winning'
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                                 : 'border-red-200 bg-red-50 text-red-800'"
