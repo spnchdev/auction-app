@@ -3,6 +3,7 @@ using Bidding.Infrastructure.Persistence;
 using Billing.Infrastructure;
 using Billing.Infrastructure.Persistence;
 using BuildingBlocks.Contracts.Events;
+using BuildingBlocks.Domain;
 using BuildingBlocks.Infrastructure.Extensions;
 using BuildingBlocks.Infrastructure.Messaging;
 using BuildingBlocks.Infrastructure.Options;
@@ -12,6 +13,7 @@ using CoreApi.Middleware;
 using CoreApi.Seeding;
 using Identity.Infrastructure;
 using Identity.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -48,6 +50,35 @@ builder.Services.AddCors(options =>
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers();
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState
+            .Where(kvp => kvp.Value?.Errors.Count > 0)
+            .ToDictionary(
+                kvp => kvp.Key,
+                kvp => kvp.Value!.Errors
+                    .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Invalid value." : e.ErrorMessage)
+                    .ToArray());
+
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "Validation Failed",
+            Detail = string.Join(" ", errors.SelectMany(kvp => kvp.Value)),
+            Type = "https://auction-platform.local/errors/validation-error",
+            Instance = context.HttpContext.Request.Path
+        };
+        problem.Extensions["code"] = ErrorCodes.ValidationError;
+        problem.Extensions["errors"] = errors;
+
+        return new BadRequestObjectResult(problem)
+        {
+            ContentTypes = { "application/problem+json" }
+        };
+    };
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();

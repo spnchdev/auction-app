@@ -21,6 +21,7 @@ public sealed class BillingService : IBillingInvoiceContract
     private readonly IEventBus _eventBus;
     private readonly IValidator<PayInvoiceRequest> _payValidator;
     private readonly IValidator<ShipInvoiceRequest> _shipValidator;
+    private readonly IValidator<PaymentWebhookRequest> _webhookValidator;
     private readonly TimeProvider _timeProvider;
 
     public BillingService(
@@ -31,6 +32,7 @@ public sealed class BillingService : IBillingInvoiceContract
         IEventBus eventBus,
         IValidator<PayInvoiceRequest> payValidator,
         IValidator<ShipInvoiceRequest> shipValidator,
+        IValidator<PaymentWebhookRequest> webhookValidator,
         TimeProvider timeProvider)
     {
         _repository = repository;
@@ -40,6 +42,7 @@ public sealed class BillingService : IBillingInvoiceContract
         _eventBus = eventBus;
         _payValidator = payValidator;
         _shipValidator = shipValidator;
+        _webhookValidator = webhookValidator;
         _timeProvider = timeProvider;
     }
 
@@ -192,6 +195,8 @@ public sealed class BillingService : IBillingInvoiceContract
         {
             throw new DomainException("Invalid payment webhook signature.", ErrorCodes.Unauthorized, 401);
         }
+
+        await _webhookValidator.ValidateAndThrowAsync(request, ct);
 
         var invoice = await _repository.GetInvoiceByIdAsync(request.InvoiceId, ct)
             ?? throw new DomainException("Invoice not found.", ErrorCodes.NotFound, 404);

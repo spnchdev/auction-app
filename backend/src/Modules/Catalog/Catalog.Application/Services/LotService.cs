@@ -13,8 +13,18 @@ namespace Catalog.Application.Services;
 /// </summary>
 public sealed class LotService
 {
+    private const int MaxImagesPerLot = 10;
+    private static readonly HashSet<string> AllowedImageMimeTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp"
+    };
+
     private readonly ICatalogRepository _repository;
     private readonly IImageStorageService _imageStorage;
+    private readonly IValidator<LotQueryParameters> _queryValidator;
     private readonly IValidator<CreateLotRequest> _createValidator;
     private readonly IValidator<UpdateLotRequest> _updateValidator;
     private readonly TimeProvider _timeProvider;
@@ -22,12 +32,14 @@ public sealed class LotService
     public LotService(
         ICatalogRepository repository,
         IImageStorageService imageStorage,
+        IValidator<LotQueryParameters> queryValidator,
         IValidator<CreateLotRequest> createValidator,
         IValidator<UpdateLotRequest> updateValidator,
         TimeProvider timeProvider)
     {
         _repository = repository;
         _imageStorage = imageStorage;
+        _queryValidator = queryValidator;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _timeProvider = timeProvider;
@@ -37,8 +49,10 @@ public sealed class LotService
         LotQueryParameters query,
         CancellationToken ct = default)
     {
-        var page = Math.Max(1, query.Page);
-        var pageSize = Math.Clamp(query.PageSize, 1, 50);
+        await _queryValidator.ValidateAndThrowAsync(query, ct);
+
+        var page = query.Page;
+        var pageSize = query.PageSize;
         var normalizedQuery = query with { Page = page, PageSize = pageSize };
 
         var (items, totalCount) = await _repository.QueryLotsAsync(normalizedQuery, ct);
@@ -196,6 +210,8 @@ public sealed class LotService
             throw new DomainException("Only the lot seller can delete lot images.", ErrorCodes.Forbidden, 403);
         }
 
+        EnsureLotMediaEditable(lot);
+
         var removed = lot.RemoveImage(imageId);
         await _repository.SaveChangesAsync(ct);
         await _imageStorage.DeleteLotImageAsync(lotId, removed.FileName, ct);
@@ -220,9 +236,29 @@ public sealed class LotService
             throw new DomainException("Only the lot seller can upload images.", ErrorCodes.Forbidden, 403);
         }
 
+        EnsureLotMediaEditable(lot);
+
+        if (lot.Images.Count + files.Count > MaxImagesPerLot)
+        {
+            throw new DomainException(
+                $"A lot can have at most {MaxImagesPerLot} images.",
+                ErrorCodes.ValidationError,
+                400);
+        }
+
         var validated = new List<(UploadedImageFile File, ValidatedImageInfo Info)>(files.Count);
         foreach (var file in files)
         {
+            if (!string.IsNullOrWhiteSpace(file.ContentType) &&
+                !string.Equals(file.ContentType, "application/octet-stream", StringComparison.OrdinalIgnoreCase) &&
+                !AllowedImageMimeTypes.Contains(file.ContentType.Trim()))
+            {
+                throw new DomainException(
+                    $"Unsupported content type '{file.ContentType}'. Allowed: image/jpeg, image/png, image/webp.",
+                    ErrorCodes.InvalidFile,
+                    400);
+            }
+
             var info = ImageMagicByteValidator.Validate(file.OriginalFileName, file.Length, file.Content);
             validated.Add((file, info));
         }
@@ -286,5 +322,18 @@ public sealed class LotService
             TotalCount = totalCount,
             ServerTimeUtc = _timeProvider.GetUtcNow()
         };
+    }
+
+    private static void EnsureLotMediaEditable(Lot lot)
+    {
+        if (lot.Status == LotStatus.Scheduled || (lot.Status == LotStatus.Active && lot.BidsCount == 0))
+        {
+            return;
+        }
+
+        throw new DomainException(
+            "Lot images can only be modified while the lot is scheduled or active with no bids.",
+            ErrorCodes.ValidationError,
+            400);
     }
 }

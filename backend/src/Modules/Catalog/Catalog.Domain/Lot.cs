@@ -134,6 +134,15 @@ public sealed class Lot : Entity
                 400);
         }
 
+        var effectiveStartsAt = startsAt ?? StartsAt;
+        if (endsAt < effectiveStartsAt.AddMinutes(1))
+        {
+            throw new DomainException(
+                "End time must be at least 1 minute after start time.",
+                ErrorCodes.ValidationError,
+                400);
+        }
+
         CategoryId = categoryId;
         Title = title.Trim();
         Description = description.Trim();
@@ -147,7 +156,7 @@ public sealed class Lot : Entity
         ReservePrice = reservePrice;
         BuyNowPrice = buyNowPrice;
         SoftCloseEnabled = softCloseEnabled;
-        StartsAt = startsAt ?? StartsAt;
+        StartsAt = effectiveStartsAt;
         EndsAt = endsAt;
         Status = StartsAt <= now ? LotStatus.Active : LotStatus.Scheduled;
         RecalculatePopularityScore(now);
