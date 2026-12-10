@@ -15,10 +15,7 @@ using Identity.Infrastructure;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.FileProviders;
-using Npgsql;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -87,15 +84,13 @@ var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    await EnsureModuleSchemaAsync(scope.ServiceProvider.GetRequiredService<IdentityDbContext>(), IdentityDbContext.SchemaName);
+    await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
     var catalogDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
-    await EnsureModuleSchemaAsync(catalogDb, CatalogDbContext.SchemaName);
-    await catalogDb.Database.ExecuteSqlRawAsync(
-        "CREATE INDEX IF NOT EXISTS ix_lots_fts ON catalog.lots USING GIN (to_tsvector('simple', title || ' ' || description));");
+    await catalogDb.Database.MigrateAsync();
     await CatalogSeeder.SeedCategoriesAsync(catalogDb);
 
-    await EnsureModuleSchemaAsync(scope.ServiceProvider.GetRequiredService<BiddingDbContext>(), BiddingDbContext.SchemaName);
-    await EnsureModuleSchemaAsync(scope.ServiceProvider.GetRequiredService<BillingDbContext>(), BillingDbContext.SchemaName);
+    await scope.ServiceProvider.GetRequiredService<BiddingDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<BillingDbContext>().Database.MigrateAsync();
 
     if (app.Environment.IsDevelopment())
     {
@@ -131,20 +126,6 @@ app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
-
-static async Task EnsureModuleSchemaAsync(DbContext db, string schemaName)
-{
-    await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {schemaName};");
-    var creator = db.GetService<IRelationalDatabaseCreator>();
-    try
-    {
-        await creator.CreateTablesAsync();
-    }
-    catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.DuplicateTable)
-    {
-        // Tables already exist from an earlier startup.
-    }
-}
 
 /// <summary>
 /// Entry point marker for WebApplicationFactory integration tests.
