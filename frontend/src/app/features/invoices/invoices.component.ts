@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import {
@@ -13,6 +14,8 @@ import {
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+
+const TRACKING_NUMBER_REGEX = /^[A-Za-z0-9\-\s_]+$/;
 
 @Component({
   selector: 'app-invoices',
@@ -81,7 +84,7 @@ import { ToastService } from '../../core/services/toast.service';
                       } @else if (inv.role === 'Seller' && inv.status === 'PaidInEscrow') {
                         <button
                           type="button"
-                          (click)="shippingInvoiceId.set(inv.id)"
+                          (click)="openShipModal(inv.id)"
                           class="whitespace-nowrap rounded bg-stone-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
                         >
                           {{ 'invoices.shipItem' | translate }}
@@ -89,8 +92,9 @@ import { ToastService } from '../../core/services/toast.service';
                       } @else if (inv.role === 'Buyer' && inv.status === 'Shipped') {
                         <button
                           type="button"
+                          [disabled]="submitting()"
                           (click)="confirmDelivery(inv.id)"
-                          class="whitespace-nowrap rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                          class="whitespace-nowrap rounded bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
                         >
                           {{ 'invoices.confirmDelivery' | translate }}
                         </button>
@@ -174,30 +178,40 @@ import { ToastService } from '../../core/services/toast.service';
                 <input
                   type="text"
                   [(ngModel)]="carrier"
+                  (ngModelChange)="carrierError.set(null)"
                   class="w-full rounded border border-stone-300 px-3 py-2 text-sm focus:border-emerald-800 focus:outline-none"
                 />
+                @if (carrierError(); as err) {
+                  <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                }
               </div>
               <div>
                 <label class="mb-1 block text-xs font-semibold text-stone-600">{{ 'invoices.tracking' | translate }}</label>
                 <input
                   type="text"
                   [(ngModel)]="trackingNumber"
+                  (ngModelChange)="trackingError.set(null)"
                   class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm focus:border-emerald-800 focus:outline-none"
                 />
+                @if (trackingError(); as err) {
+                  <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                }
               </div>
             </div>
             <div class="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                (click)="shippingInvoiceId.set(null)"
-                class="rounded border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-800"
+                [disabled]="submitting()"
+                (click)="closeShipModal()"
+                class="rounded border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-800 disabled:opacity-50"
               >
                 {{ 'create.cancel' | translate }}
               </button>
               <button
                 type="button"
+                [disabled]="submitting()"
                 (click)="submitShipment(targetId)"
-                class="rounded bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                class="rounded bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
               >
                 {{ 'invoices.submitShip' | translate }}
               </button>
@@ -218,6 +232,9 @@ export class InvoicesComponent implements OnInit {
   readonly selectedDetail = signal<InvoiceDetailDto | null>(null);
   readonly loading = signal(true);
   readonly shippingInvoiceId = signal<string | null>(null);
+  readonly submitting = signal(false);
+  readonly carrierError = signal<string | null>(null);
+  readonly trackingError = signal<string | null>(null);
 
   carrier = 'Nova Poshta';
   trackingNumber = '';
@@ -233,28 +250,86 @@ export class InvoicesComponent implements OnInit {
     });
   }
 
+  openShipModal(invoiceId: string): void {
+    this.carrierError.set(null);
+    this.trackingError.set(null);
+    this.shippingInvoiceId.set(invoiceId);
+  }
+
+  closeShipModal(): void {
+    this.carrierError.set(null);
+    this.trackingError.set(null);
+    this.shippingInvoiceId.set(null);
+  }
+
   submitShipment(invoiceId: string): void {
-    if (!this.carrier.trim() || !this.trackingNumber.trim()) return;
-    this.api.shipInvoice(invoiceId, this.carrier, this.trackingNumber).subscribe({
-      next: () => {
-        this.shippingInvoiceId.set(null);
-        this.trackingNumber = '';
-        this.toast.show(this.i18n.t('toast.shippedSuccess'), 'success');
-        this.loadInvoices();
-      },
-      error: (err: HttpErrorResponse) => this.showApiError(err)
-    });
+    if (this.submitting()) {
+      return;
+    }
+
+    this.carrierError.set(null);
+    this.trackingError.set(null);
+
+    const trimmedCarrier = this.carrier.trim();
+    let carrierErr: string | null = null;
+    if (trimmedCarrier.length === 0) {
+      carrierErr = this.i18n.t('validation.required');
+    } else if (trimmedCarrier.length < 2) {
+      carrierErr = this.i18n.t('validation.minLength', { min: 2 });
+    } else if (trimmedCarrier.length > 100) {
+      carrierErr = this.i18n.t('validation.maxLength', { max: 100 });
+    }
+
+    const trimmedTracking = this.trackingNumber.trim();
+    let trackingErr: string | null = null;
+    if (trimmedTracking.length === 0) {
+      trackingErr = this.i18n.t('validation.required');
+    } else if (trimmedTracking.length < 3) {
+      trackingErr = this.i18n.t('validation.minLength', { min: 3 });
+    } else if (trimmedTracking.length > 100) {
+      trackingErr = this.i18n.t('validation.maxLength', { max: 100 });
+    } else if (!TRACKING_NUMBER_REGEX.test(trimmedTracking)) {
+      trackingErr = this.i18n.t('validation.trackingFormat');
+    }
+
+    this.carrierError.set(carrierErr);
+    this.trackingError.set(trackingErr);
+    if (carrierErr || trackingErr) {
+      return;
+    }
+
+    this.submitting.set(true);
+    this.api
+      .shipInvoice(invoiceId, trimmedCarrier, trimmedTracking)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.closeShipModal();
+          this.trackingNumber = '';
+          this.toast.show(this.i18n.t('toast.shippedSuccess'), 'success');
+          this.loadInvoices();
+        },
+        error: (err: HttpErrorResponse) => this.showApiError(err)
+      });
   }
 
   confirmDelivery(invoiceId: string): void {
-    this.api.confirmDelivery(invoiceId).subscribe({
-      next: () => {
-        this.toast.show(this.i18n.t('toast.deliveryConfirmed'), 'success');
-        this.auth.refreshProfile().subscribe();
-        this.loadInvoices();
-      },
-      error: (err: HttpErrorResponse) => this.showApiError(err)
-    });
+    if (this.submitting()) {
+      return;
+    }
+
+    this.submitting.set(true);
+    this.api
+      .confirmDelivery(invoiceId)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.toast.show(this.i18n.t('toast.deliveryConfirmed'), 'success');
+          this.auth.refreshProfile().subscribe();
+          this.loadInvoices();
+        },
+        error: (err: HttpErrorResponse) => this.showApiError(err)
+      });
   }
 
   statusClass(status: InvoiceSummaryDto['status']): string {

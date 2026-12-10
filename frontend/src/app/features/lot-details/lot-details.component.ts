@@ -172,6 +172,7 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                             <input
                               type="number"
                               [(ngModel)]="manualBidAmount"
+                              (ngModelChange)="manualBidError.set(null)"
                               class="w-full rounded-sm border border-[#D6D0C4] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
                             />
                             <button
@@ -183,6 +184,9 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                               {{ 'lot.placeBid' | translate }}
                             </button>
                           </div>
+                          @if (manualBidError()) {
+                            <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ manualBidError() }}</p>
+                          }
                           <p class="mt-1.5 font-mono text-xs text-[#6B655D] tabular-nums">
                             {{ 'lot.minNext' | translate: { amount: '$' + item.minNextBid.toFixed(2) } }}
                           </p>
@@ -208,6 +212,7 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                             <input
                               type="number"
                               [(ngModel)]="proxyMaxAmount"
+                              (ngModelChange)="proxyBidError.set(null)"
                               [placeholder]="'lot.proxyMax' | translate"
                               class="w-full rounded-sm border border-[#D6D0C4] px-3 py-2 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
                             />
@@ -220,6 +225,9 @@ import { CountdownComponent } from '../../shared/countdown/countdown.component';
                               {{ 'lot.setProxy' | translate }}
                             </button>
                           </div>
+                          @if (proxyBidError()) {
+                            <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ proxyBidError() }}</p>
+                          }
                         </div>
                       </div>
                     }
@@ -289,6 +297,8 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
   readonly priceFlash = signal(false);
   readonly conflictBanner = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
+  readonly manualBidError = signal<string | null>(null);
+  readonly proxyBidError = signal<string | null>(null);
 
   manualBidAmount = 0;
   proxyMaxAmount = 0;
@@ -351,12 +361,20 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
 
   submitManualBid(): void {
     if (this.submitting()) return;
+    const validationError = this.validateBidAmount(this.manualBidAmount);
+    if (validationError) {
+      this.manualBidError.set(validationError);
+      return;
+    }
+
+    this.manualBidError.set(null);
     this.submitting.set(true);
     this.conflictBanner.set(null);
     this.errorMessage.set(null);
 
     this.api.placeBid(this.lotId, this.manualBidAmount).subscribe({
       next: () => {
+        this.manualBidError.set(null);
         this.toast.show(this.i18n.t('toast.bidPlaced'), 'success');
         this.auth.refreshProfile().subscribe();
         this.loadLot(false);
@@ -369,12 +387,20 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
 
   submitProxyBid(): void {
     if (this.submitting()) return;
+    const validationError = this.validateBidAmount(this.proxyMaxAmount);
+    if (validationError) {
+      this.proxyBidError.set(validationError);
+      return;
+    }
+
+    this.proxyBidError.set(null);
     this.submitting.set(true);
     this.conflictBanner.set(null);
     this.errorMessage.set(null);
 
     this.api.placeProxyBid(this.lotId, this.proxyMaxAmount).subscribe({
       next: () => {
+        this.proxyBidError.set(null);
         this.toast.show(this.i18n.t('toast.proxySet'), 'success');
         this.auth.refreshProfile().subscribe();
         this.loadLot(false);
@@ -452,6 +478,40 @@ export class LotDetailsComponent implements OnInit, OnDestroy {
       this.errorMessage.set(problem?.detail || this.i18n.t('common.errorGeneric'));
     }
     this.submitting.set(false);
+  }
+
+  private validateBidAmount(value: unknown): string | null {
+    if (value === null || value === undefined || value === '') {
+      return this.i18n.t('validation.invalidBid');
+    }
+
+    const raw = String(value).trim();
+    if (raw.length === 0) {
+      return this.i18n.t('validation.invalidBid');
+    }
+
+    const num = typeof value === 'number' ? value : Number(raw);
+    if (!Number.isFinite(num)) {
+      return this.i18n.t('validation.invalidBid');
+    }
+
+    if (num <= 0) {
+      return this.i18n.t('validation.positiveAmount');
+    }
+
+    const hasTooManyDecimals = /^-?\d+(\.\d+)?$/.test(raw)
+      ? (raw.split('.')[1]?.length ?? 0) > 2
+      : Math.abs(num - Number(num.toFixed(2))) > 1e-12;
+    if (hasTooManyDecimals) {
+      return this.i18n.t('validation.maxDecimalPlaces', { max: 2 });
+    }
+
+    const currentLot = this.lot();
+    if (currentLot && num < currentLot.minNextBid) {
+      return this.i18n.t('validation.bidBelowMin');
+    }
+
+    return null;
   }
 
   private triggerPriceFlash(): void {

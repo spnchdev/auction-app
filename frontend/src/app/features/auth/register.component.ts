@@ -6,13 +6,22 @@ import { Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { ApiProblemDetails } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
+import {
+  applyServerValidationErrors,
+  matchFieldsValidator,
+  optionalPhoneValidator,
+  passwordComplexityValidator,
+  trimmedMaxLength,
+  trimmedMinLength,
+  trimmedRequired
+} from '../../core/validation/form-validators';
+import { FieldErrorComponent } from '../../shared/field-error/field-error.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe, FieldErrorComponent],
   template: `
     <div class="mx-auto max-w-md px-4 py-12">
       <div class="rounded-sm border border-[#E5E0D8] bg-white p-7 sm:p-8">
@@ -36,6 +45,7 @@ import { AuthService } from '../../core/services/auth.service';
               formControlName="fullName"
               class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
             />
+            <app-field-error [control]="form.controls.fullName" />
           </div>
 
           <div>
@@ -47,6 +57,7 @@ import { AuthService } from '../../core/services/auth.service';
               formControlName="email"
               class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
             />
+            <app-field-error [control]="form.controls.email" />
           </div>
 
           <div>
@@ -58,6 +69,7 @@ import { AuthService } from '../../core/services/auth.service';
               formControlName="phone"
               class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
             />
+            <app-field-error [control]="form.controls.phone" />
           </div>
 
           <div>
@@ -69,6 +81,7 @@ import { AuthService } from '../../core/services/auth.service';
               formControlName="password"
               class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
             />
+            <app-field-error [control]="form.controls.password" />
             <p class="mt-1 text-xs text-[#6B655D]">{{ 'auth.passwordHint' | translate }}</p>
           </div>
 
@@ -81,6 +94,7 @@ import { AuthService } from '../../core/services/auth.service';
               formControlName="confirmPassword"
               class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
             />
+            <app-field-error [control]="form.controls.confirmPassword" />
           </div>
 
           <button
@@ -111,22 +125,33 @@ export class RegisterComponent {
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly form = this.fb.nonNullable.group({
-    fullName: ['', [Validators.required, Validators.minLength(2)]],
-    email: ['', [Validators.required, Validators.email]],
-    phone: [''],
-    password: ['', [Validators.required, Validators.minLength(8)]],
-    confirmPassword: ['', [Validators.required]]
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      fullName: ['', [trimmedRequired, trimmedMinLength(2), trimmedMaxLength(150)]],
+      email: ['', [trimmedRequired, Validators.email, Validators.maxLength(255)]],
+      phone: ['', [optionalPhoneValidator]],
+      password: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(8),
+          Validators.maxLength(128),
+          passwordComplexityValidator
+        ]
+      ],
+      confirmPassword: ['', [Validators.required]]
+    },
+    { validators: [matchFieldsValidator('password', 'confirmPassword')] }
+  );
 
   submit(): void {
-    if (this.form.invalid || this.submitting()) return;
-
-    const { fullName, email, phone, password, confirmPassword } = this.form.getRawValue();
-    if (password !== confirmPassword) {
-      this.errorMessage.set(this.i18n.t('auth.passwordMismatch'));
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
       return;
     }
+    if (this.submitting()) return;
+
+    const { fullName, email, phone, password } = this.form.getRawValue();
 
     this.submitting.set(true);
     this.errorMessage.set(null);
@@ -137,8 +162,15 @@ export class RegisterComponent {
       .subscribe({
         next: () => void this.router.navigate(['/profile']),
         error: (err: HttpErrorResponse) => {
-          const problem = err.error as ApiProblemDetails | undefined;
-          this.errorMessage.set(problem?.detail || this.i18n.t('auth.registerFailed'));
+          const generalMessage = applyServerValidationErrors(this.form, err);
+          const hasFieldServerErrors = Object.values(this.form.controls).some((c) =>
+            c.hasError('server')
+          );
+          if (generalMessage) {
+            this.errorMessage.set(generalMessage);
+          } else if (!hasFieldServerErrors) {
+            this.errorMessage.set(this.i18n.t('auth.registerFailed'));
+          }
           this.submitting.set(false);
         }
       });

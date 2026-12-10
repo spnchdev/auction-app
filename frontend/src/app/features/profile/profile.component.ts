@@ -15,6 +15,9 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 
+const OPTIONAL_PHONE_REGEX = /^\+?[0-9\s\-()]{7,30}$/;
+const MAX_DEPOSIT_AMOUNT = 1_000_000;
+
 @Component({
   selector: 'app-profile',
   standalone: true,
@@ -92,6 +95,7 @@ import { ToastService } from '../../core/services/toast.service';
                     <input
                       type="number"
                       [(ngModel)]="depositAmount"
+                      (ngModelChange)="depositError.set(null)"
                       [placeholder]="'profile.depositAmount' | translate"
                       class="w-full rounded border border-stone-300 px-3 py-1.5 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
                     />
@@ -103,6 +107,9 @@ import { ToastService } from '../../core/services/toast.service';
                       {{ 'profile.confirmDeposit' | translate }}
                     </button>
                   </div>
+                  @if (depositError(); as err) {
+                    <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                  }
                 </div>
 
                 <div class="rounded-lg border border-stone-200 bg-white p-6">
@@ -115,16 +122,24 @@ import { ToastService } from '../../core/services/toast.service';
                       <input
                         type="text"
                         [(ngModel)]="fullName"
+                        (ngModelChange)="fullNameError.set(null)"
                         class="w-full rounded border border-stone-300 px-3 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
                       />
+                      @if (fullNameError(); as err) {
+                        <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                      }
                     </div>
                     <div>
                       <label class="mb-1 block text-xs text-stone-500">{{ 'auth.phone' | translate }}</label>
                       <input
                         type="text"
                         [(ngModel)]="phone"
+                        (ngModelChange)="phoneError.set(null)"
                         class="w-full rounded border border-stone-300 px-3 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
                       />
+                      @if (phoneError(); as err) {
+                        <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                      }
                     </div>
                     <button
                       type="button"
@@ -141,32 +156,52 @@ import { ToastService } from '../../core/services/toast.service';
                 <h2 class="mb-4 text-xs font-bold uppercase tracking-wider text-stone-700">
                   {{ 'profile.changePassword' | translate }}
                 </h2>
-                <div class="grid gap-3 sm:grid-cols-3 sm:items-end">
+                <div class="grid gap-3 sm:grid-cols-3 sm:items-start">
                   <div>
                     <label class="mb-1 block text-xs text-stone-500">{{ 'profile.currentPassword' | translate }}</label>
                     <input
                       type="password"
                       [(ngModel)]="currentPassword"
+                      (ngModelChange)="currentPasswordError.set(null)"
                       class="w-full rounded border border-stone-300 px-3 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
                     />
+                    @if (currentPasswordError(); as err) {
+                      <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                    }
                   </div>
                   <div>
                     <label class="mb-1 block text-xs text-stone-500">{{ 'profile.newPassword' | translate }}</label>
                     <input
                       type="password"
                       [(ngModel)]="newPassword"
+                      (ngModelChange)="newPasswordError.set(null)"
                       class="w-full rounded border border-stone-300 px-3 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
                     />
+                    @if (newPasswordError(); as err) {
+                      <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                    }
                   </div>
                   <div>
-                    <button
-                      type="button"
-                      (click)="changePassword()"
-                      class="rounded border border-stone-300 bg-white px-4 py-1.5 text-xs font-semibold text-stone-900 hover:bg-stone-100"
-                    >
-                      {{ 'profile.updatePassword' | translate }}
-                    </button>
+                    <label class="mb-1 block text-xs text-stone-500">{{ 'auth.confirmPassword' | translate }}</label>
+                    <input
+                      type="password"
+                      [(ngModel)]="confirmNewPassword"
+                      (ngModelChange)="confirmNewPasswordError.set(null)"
+                      class="w-full rounded border border-stone-300 px-3 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
+                    />
+                    @if (confirmNewPasswordError(); as err) {
+                      <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ err }}</p>
+                    }
                   </div>
+                </div>
+                <div class="mt-3">
+                  <button
+                    type="button"
+                    (click)="changePassword()"
+                    class="rounded border border-stone-300 bg-white px-4 py-1.5 text-xs font-semibold text-stone-900 hover:bg-stone-100"
+                  >
+                    {{ 'profile.updatePassword' | translate }}
+                  </button>
                 </div>
               </div>
             }
@@ -325,12 +360,19 @@ export class ProfileComponent implements OnInit {
   readonly transactions = signal<WalletTransactionDto[]>([]);
   readonly activeBids = signal<ActiveBidSummaryDto[]>([]);
   readonly sellerLots = signal<LotSummaryDto[]>([]);
+  readonly depositError = signal<string | null>(null);
+  readonly fullNameError = signal<string | null>(null);
+  readonly phoneError = signal<string | null>(null);
+  readonly currentPasswordError = signal<string | null>(null);
+  readonly newPasswordError = signal<string | null>(null);
+  readonly confirmNewPasswordError = signal<string | null>(null);
 
   fullName = '';
   phone = '';
-  depositAmount = 500;
+  depositAmount: number | string | null = 500;
   currentPassword = '';
   newPassword = '';
+  confirmNewPassword = '';
 
   ngOnInit(): void {
     this.auth.refreshProfile().subscribe((p) => {
@@ -343,19 +385,75 @@ export class ProfileComponent implements OnInit {
   }
 
   deposit(): void {
-    if (this.depositAmount <= 0) return;
-    this.api.depositFunds(this.depositAmount).subscribe({
+    this.depositError.set(null);
+
+    if (
+      this.depositAmount === null ||
+      this.depositAmount === undefined ||
+      String(this.depositAmount).trim().length === 0
+    ) {
+      this.depositError.set(this.i18n.t('validation.required'));
+      return;
+    }
+
+    const raw = String(this.depositAmount).trim();
+    const amount = Number(raw);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      this.depositError.set(this.i18n.t('validation.positiveAmount'));
+      return;
+    }
+
+    if (amount > MAX_DEPOSIT_AMOUNT) {
+      this.depositError.set(this.i18n.t('validation.max', { max: MAX_DEPOSIT_AMOUNT }));
+      return;
+    }
+
+    if (!this.hasAtMostDecimalPlaces(raw, amount, 2)) {
+      this.depositError.set(this.i18n.t('validation.maxDecimalPlaces', { max: 2 }));
+      return;
+    }
+
+    this.api.depositFunds(amount).subscribe({
       next: () => {
         this.auth.refreshProfile().subscribe();
         this.loadTransactions();
-        this.toast.show(`+$${this.depositAmount.toFixed(2)}`, 'success');
+        this.toast.show(`+$${amount.toFixed(2)}`, 'success');
       },
       error: (err) => this.showApiError(err)
     });
   }
 
   saveProfile(): void {
-    this.api.updateProfile(this.fullName, this.phone || null).subscribe({
+    this.fullNameError.set(null);
+    this.phoneError.set(null);
+
+    const trimmedName = this.fullName.trim();
+    let nameErr: string | null = null;
+    if (trimmedName.length === 0) {
+      nameErr = this.i18n.t('validation.required');
+    } else if (trimmedName.length < 2) {
+      nameErr = this.i18n.t('validation.minLength', { min: 2 });
+    } else if (trimmedName.length > 150) {
+      nameErr = this.i18n.t('validation.maxLength', { max: 150 });
+    }
+
+    const trimmedPhone = this.phone.trim();
+    let phoneErr: string | null = null;
+    if (trimmedPhone.length > 0) {
+      if (trimmedPhone.length > 30) {
+        phoneErr = this.i18n.t('validation.maxLength', { max: 30 });
+      } else if (!OPTIONAL_PHONE_REGEX.test(trimmedPhone)) {
+        phoneErr = this.i18n.t('validation.phone');
+      }
+    }
+
+    this.fullNameError.set(nameErr);
+    this.phoneError.set(phoneErr);
+    if (nameErr || phoneErr) {
+      return;
+    }
+
+    this.api.updateProfile(trimmedName, trimmedPhone || null).subscribe({
       next: () => {
         this.auth.refreshProfile().subscribe();
         this.toast.show(this.i18n.t('toast.profileUpdated'), 'success');
@@ -365,15 +463,64 @@ export class ProfileComponent implements OnInit {
   }
 
   changePassword(): void {
-    if (!this.currentPassword || !this.newPassword) return;
+    this.currentPasswordError.set(null);
+    this.newPasswordError.set(null);
+    this.confirmNewPasswordError.set(null);
+
+    let currentErr: string | null = null;
+    if (!this.currentPassword) {
+      currentErr = this.i18n.t('validation.required');
+    }
+
+    let newErr: string | null = null;
+    if (!this.newPassword) {
+      newErr = this.i18n.t('validation.required');
+    } else if (this.newPassword.length < 8) {
+      newErr = this.i18n.t('validation.minLength', { min: 8 });
+    } else if (this.newPassword.length > 128) {
+      newErr = this.i18n.t('validation.maxLength', { max: 128 });
+    } else if (
+      !/[A-Z]/.test(this.newPassword) ||
+      !/[a-z]/.test(this.newPassword) ||
+      !/[0-9]/.test(this.newPassword)
+    ) {
+      newErr = this.i18n.t('validation.passwordComplexity');
+    } else if (this.currentPassword && this.newPassword === this.currentPassword) {
+      newErr = this.i18n.t('validation.newPasswordMustDiffer');
+    }
+
+    let confirmErr: string | null = null;
+    if (!this.confirmNewPassword) {
+      confirmErr = this.i18n.t('validation.required');
+    } else if (this.newPassword !== this.confirmNewPassword) {
+      confirmErr = this.i18n.t('validation.passwordMismatch');
+    }
+
+    this.currentPasswordError.set(currentErr);
+    this.newPasswordError.set(newErr);
+    this.confirmNewPasswordError.set(confirmErr);
+    if (currentErr || newErr || confirmErr) {
+      return;
+    }
+
     this.api.changePassword(this.currentPassword, this.newPassword).subscribe({
       next: () => {
         this.currentPassword = '';
         this.newPassword = '';
+        this.confirmNewPassword = '';
         this.toast.show(this.i18n.t('toast.passwordUpdated'), 'success');
       },
       error: (err) => this.showApiError(err)
     });
+  }
+
+  private hasAtMostDecimalPlaces(raw: string, num: number, maxScale: number): boolean {
+    if (/^-?\d+(\.\d+)?$/.test(raw)) {
+      const fractional = raw.split('.')[1];
+      return !fractional || fractional.length <= maxScale;
+    }
+    const rounded = Number(num.toFixed(maxScale));
+    return Math.abs(num - rounded) <= 1e-12;
   }
 
   canModifyLot(lot: LotSummaryDto): boolean {

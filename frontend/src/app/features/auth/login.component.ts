@@ -5,13 +5,14 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { ApiProblemDetails } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
+import { applyServerValidationErrors } from '../../core/validation/form-validators';
+import { FieldErrorComponent } from '../../shared/field-error/field-error.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe, FieldErrorComponent],
   template: `
     <div class="mx-auto max-w-md px-4 py-14">
       <div class="rounded-sm border border-[#E5E0D8] bg-white p-7 sm:p-8">
@@ -35,6 +36,7 @@ import { AuthService } from '../../core/services/auth.service';
               formControlName="email"
               class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
             />
+            <app-field-error [control]="form.controls.email" />
           </div>
 
           <div>
@@ -46,6 +48,7 @@ import { AuthService } from '../../core/services/auth.service';
               formControlName="password"
               class="w-full rounded-sm border border-[#D6D0C4] bg-white px-3 py-2 text-sm text-[#171614] focus:border-[#14532D] focus:outline-none"
             />
+            <app-field-error [control]="form.controls.password" />
           </div>
 
           <button
@@ -83,7 +86,11 @@ export class LoginComponent {
   });
 
   submit(): void {
-    if (this.form.invalid || this.submitting()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    if (this.submitting()) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
 
@@ -95,8 +102,15 @@ export class LoginComponent {
         void this.router.navigateByUrl(safeReturn);
       },
       error: (err: HttpErrorResponse) => {
-        const problem = err.error as ApiProblemDetails | undefined;
-        this.errorMessage.set(problem?.detail || this.i18n.t('auth.invalidCredentials'));
+        const generalMessage = applyServerValidationErrors(this.form, err);
+        const hasFieldServerErrors = Object.values(this.form.controls).some((c) =>
+          c.hasError('server')
+        );
+        if (generalMessage) {
+          this.errorMessage.set(generalMessage);
+        } else if (!hasFieldServerErrors) {
+          this.errorMessage.set(this.i18n.t('auth.invalidCredentials'));
+        }
         this.submitting.set(false);
       }
     });

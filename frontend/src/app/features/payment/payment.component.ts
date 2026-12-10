@@ -9,11 +9,20 @@ import { ApiProblemDetails, InvoiceDetailDto } from '../../core/models/api.model
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import {
+  applyServerValidationErrors,
+  cardExpiryFutureValidator,
+  luhnCardValidator,
+  trimmedMaxLength,
+  trimmedMinLength,
+  trimmedRequired
+} from '../../core/validation/form-validators';
+import { FieldErrorComponent } from '../../shared/field-error/field-error.component';
 
 @Component({
   selector: 'app-payment',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, TranslatePipe, FieldErrorComponent],
   template: `
     <div class="mx-auto max-w-2xl px-4 py-10 sm:px-6">
       <h1 class="font-display mb-6 text-3xl font-medium text-[#171614]">
@@ -72,6 +81,7 @@ import { ToastService } from '../../core/services/toast.service';
                   formControlName="cardholderName"
                   class="w-full rounded border border-stone-300 px-3 py-2 text-sm focus:border-emerald-800 focus:outline-none"
                 />
+                <app-field-error [control]="form.controls.cardholderName" />
               </div>
 
               <div>
@@ -83,6 +93,7 @@ import { ToastService } from '../../core/services/toast.service';
                   formControlName="email"
                   class="w-full rounded border border-stone-300 px-3 py-2 text-sm focus:border-emerald-800 focus:outline-none"
                 />
+                <app-field-error [control]="form.controls.email" />
               </div>
 
               <div>
@@ -95,6 +106,7 @@ import { ToastService } from '../../core/services/toast.service';
                   placeholder="4242 4242 4242 4242"
                   class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
                 />
+                <app-field-error [control]="form.controls.cardNumber" />
               </div>
 
               <div class="grid grid-cols-2 gap-4">
@@ -108,6 +120,7 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="12/28"
                     class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
                   />
+                  <app-field-error [control]="form.controls.expiry" />
                 </div>
                 <div>
                   <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-600">
@@ -119,6 +132,7 @@ import { ToastService } from '../../core/services/toast.service';
                     placeholder="123"
                     class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
                   />
+                  <app-field-error [control]="form.controls.cvv" />
                 </div>
               </div>
 
@@ -164,10 +178,10 @@ export class PaymentComponent implements OnInit {
   private invoiceId = '';
 
   readonly form = this.fb.nonNullable.group({
-    cardholderName: ['', [Validators.required]],
-    email: ['', [Validators.required, Validators.email]],
-    cardNumber: ['', [Validators.required]],
-    expiry: ['', [Validators.required, Validators.pattern(/^(0[1-9]|1[0-2])\/\d{2}$/)]],
+    cardholderName: ['', [trimmedRequired, trimmedMinLength(2), trimmedMaxLength(150)]],
+    email: ['', [trimmedRequired, Validators.email, Validators.maxLength(255)]],
+    cardNumber: ['', [trimmedRequired, luhnCardValidator]],
+    expiry: ['', [trimmedRequired, cardExpiryFutureValidator]],
     cvv: ['', [Validators.required, Validators.pattern(/^\d{3,4}$/)]]
   });
 
@@ -196,7 +210,11 @@ export class PaymentComponent implements OnInit {
   }
 
   submit(): void {
-    if (this.form.invalid || this.submitting()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    if (this.submitting()) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
 
@@ -207,8 +225,15 @@ export class PaymentComponent implements OnInit {
         void this.router.navigate(['/profile/invoices']);
       },
       error: (err: HttpErrorResponse) => {
-        const problem = err.error as ApiProblemDetails | undefined;
-        this.errorMessage.set(problem?.detail || this.i18n.t('common.errorGeneric'));
+        const generalMessage = applyServerValidationErrors(this.form, err);
+        const hasFieldServerErrors = Object.values(this.form.controls).some((c) =>
+          c.hasError('server')
+        );
+        if (generalMessage) {
+          this.errorMessage.set(generalMessage);
+        } else if (!hasFieldServerErrors) {
+          this.errorMessage.set(this.i18n.t('common.errorGeneric'));
+        }
         this.submitting.set(false);
       }
     });

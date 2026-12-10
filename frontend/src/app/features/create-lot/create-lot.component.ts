@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -10,11 +10,30 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ApiProblemDetails, CategoryDto, LotImageDto } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
+import {
+  applyServerValidationErrors,
+  lotPricingAndScheduleValidator,
+  maxDecimalPlacesValidator,
+  resolveValidationMessage,
+  trimmedMaxLength,
+  trimmedMinLength,
+  trimmedRequired
+} from '../../core/validation/form-validators';
+import { FieldErrorComponent } from '../../shared/field-error/field-error.component';
+
+const ALLOWED_IMAGE_EXTENSION_REGEX = /\.(jpe?g|png|webp)$/i;
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_TOTAL_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_IMAGES_PER_LOT = 10;
+const MAX_ATTRIBUTES = 20;
+const MAX_ATTRIBUTE_KEY_LENGTH = 60;
+const MAX_ATTRIBUTE_VALUE_LENGTH = 300;
 
 @Component({
   selector: 'app-create-lot',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, TranslatePipe, FieldErrorComponent],
   template: `
     <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <div class="mb-6 border-b border-[#E5E0D8] pb-4">
@@ -40,6 +59,7 @@ import { ToastService } from '../../core/services/toast.service';
             formControlName="title"
             class="w-full rounded border border-stone-300 px-3 py-2 text-sm focus:border-emerald-800 focus:outline-none"
           />
+          <app-field-error [control]="form.controls.title" />
         </div>
 
         <div>
@@ -51,6 +71,7 @@ import { ToastService } from '../../core/services/toast.service';
             formControlName="description"
             class="w-full rounded border border-stone-300 px-3 py-2 text-sm focus:border-emerald-800 focus:outline-none"
           ></textarea>
+          <app-field-error [control]="form.controls.description" />
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -66,6 +87,7 @@ import { ToastService } from '../../core/services/toast.service';
                 <option [value]="cat.id">{{ i18n.lang() === 'uk' ? cat.nameUk : cat.nameEn }}</option>
               }
             </select>
+            <app-field-error [control]="form.controls.categoryId" />
           </div>
 
           <div>
@@ -80,6 +102,7 @@ import { ToastService } from '../../core/services/toast.service';
                 <option [value]="cond">{{ ('condition.' + cond) | translate }}</option>
               }
             </select>
+            <app-field-error [control]="form.controls.itemCondition" />
           </div>
         </div>
 
@@ -93,6 +116,7 @@ import { ToastService } from '../../core/services/toast.service';
               formControlName="startPrice"
               class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
             />
+            <app-field-error [control]="form.controls.startPrice" />
           </div>
 
           <div>
@@ -104,6 +128,7 @@ import { ToastService } from '../../core/services/toast.service';
               formControlName="bidStep"
               class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
             />
+            <app-field-error [control]="form.controls.bidStep" />
           </div>
 
           <div>
@@ -115,6 +140,7 @@ import { ToastService } from '../../core/services/toast.service';
               formControlName="reservePrice"
               class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
             />
+            <app-field-error [control]="form.controls.reservePrice" />
           </div>
 
           <div>
@@ -126,6 +152,7 @@ import { ToastService } from '../../core/services/toast.service';
               formControlName="buyNowPrice"
               class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm tabular-nums focus:border-emerald-800 focus:outline-none"
             />
+            <app-field-error [control]="form.controls.buyNowPrice" />
           </div>
         </div>
 
@@ -139,6 +166,7 @@ import { ToastService } from '../../core/services/toast.service';
               formControlName="startsAtLocal"
               class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm focus:border-emerald-800 focus:outline-none"
             />
+            <app-field-error [control]="form.controls.startsAtLocal" />
           </div>
 
           <div>
@@ -153,6 +181,7 @@ import { ToastService } from '../../core/services/toast.service';
                 <option [ngValue]="hours">{{ ('duration.' + hours) | translate }}</option>
               }
             </select>
+            <app-field-error [control]="form.controls.durationHours" />
           </div>
         </div>
 
@@ -166,6 +195,7 @@ import { ToastService } from '../../core/services/toast.service';
               formControlName="endsAtLocal"
               class="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm focus:border-emerald-800 focus:outline-none"
             />
+            <app-field-error [control]="form.controls.endsAtLocal" />
           </div>
 
           <label class="flex items-center gap-2 pb-2 text-sm text-stone-800">
@@ -173,6 +203,14 @@ import { ToastService } from '../../core/services/toast.service';
             {{ 'create.softClose' | translate }}
           </label>
         </div>
+
+        @if (formGroupErrors().length > 0) {
+          <div class="rounded-sm border border-[#9A3412]/30 bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]" role="alert">
+            @for (err of formGroupErrors(); track err) {
+              <p>{{ err }}</p>
+            }
+          </div>
+        }
 
         <div class="space-y-2 border-t border-stone-100 pt-4">
           <div class="flex items-center justify-between">
@@ -183,23 +221,37 @@ import { ToastService } from '../../core/services/toast.service';
               {{ 'create.addAttr' | translate }}
             </button>
           </div>
-          @for (row of attributes; track $index) {
-            <div class="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                [(ngModel)]="row.key"
-                [ngModelOptions]="{ standalone: true }"
-                [placeholder]="'create.attrKey' | translate"
-                class="rounded border border-stone-300 px-2.5 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
-              />
-              <input
-                type="text"
-                [(ngModel)]="row.value"
-                [ngModelOptions]="{ standalone: true }"
-                [placeholder]="'create.attrVal' | translate"
-                class="rounded border border-stone-300 px-2.5 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
-              />
+          @for (row of attributes; track $index; let idx = $index) {
+            <div class="flex items-center gap-2">
+              <div class="grid flex-1 grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  [(ngModel)]="row.key"
+                  (ngModelChange)="onAttributeChange()"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'create.attrKey' | translate"
+                  class="rounded border border-stone-300 px-2.5 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  [(ngModel)]="row.value"
+                  (ngModelChange)="onAttributeChange()"
+                  [ngModelOptions]="{ standalone: true }"
+                  [placeholder]="'create.attrVal' | translate"
+                  class="rounded border border-stone-300 px-2.5 py-1.5 text-sm focus:border-emerald-800 focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                (click)="removeAttributeRow(idx)"
+                class="shrink-0 rounded border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-600 hover:border-red-700 hover:text-red-700"
+              >
+                {{ 'create.removePhoto' | translate }}
+              </button>
             </div>
+          }
+          @if (attributesError()) {
+            <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ attributesError() }}</p>
           }
         </div>
 
@@ -241,10 +293,22 @@ import { ToastService } from '../../core/services/toast.service';
             <span>{{ 'create.dropHint' | translate }}</span>
             <input type="file" multiple accept=".jpg,.jpeg,.png,.webp" (change)="onFilesSelected($event)" class="hidden" />
           </label>
+          @if (uploadError()) {
+            <p class="mt-1 text-xs text-[#991B1B]" role="alert">{{ uploadError() }}</p>
+          }
           @if (previews().length > 0) {
             <div class="grid grid-cols-4 gap-3 pt-2">
-              @for (src of previews(); track $index) {
-                <img [src]="src" alt="Preview" class="aspect-square w-full rounded border border-stone-200 object-cover" />
+              @for (src of previews(); track src; let idx = $index) {
+                <div class="relative overflow-hidden rounded border border-stone-200">
+                  <img [src]="src" alt="Preview" class="aspect-square w-full object-cover" />
+                  <button
+                    type="button"
+                    (click)="removeSelectedFile(idx)"
+                    class="absolute right-1 top-1 rounded bg-stone-950/80 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-red-700"
+                  >
+                    {{ 'create.removePhoto' | translate }}
+                  </button>
+                </div>
               }
             </div>
           }
@@ -256,7 +320,7 @@ import { ToastService } from '../../core/services/toast.service';
           </a>
           <button
             type="submit"
-            [disabled]="form.invalid || submitting()"
+            [disabled]="form.invalid || !!attributesError() || !!uploadError() || submitting()"
             class="rounded-sm bg-[#14532D] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0F3D21] disabled:opacity-50"
           >
             {{ (isEditMode() ? 'create.saveChanges' : 'create.publish') | translate }}
@@ -284,25 +348,36 @@ export class CreateLotComponent implements OnInit, OnDestroy {
   readonly isDragging = signal(false);
   readonly isEditMode = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly attributesError = signal<string | null>(null);
+  readonly uploadError = signal<string | null>(null);
 
   selectedFiles: File[] = [];
   attributes: { key: string; value: string }[] = [{ key: '', value: '' }];
   private savedLotId: string | null = null;
 
-  readonly form = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(200)]],
-    description: ['', [Validators.required, Validators.minLength(10)]],
-    categoryId: ['', [Validators.required]],
-    itemCondition: ['LikeNew', [Validators.required]],
-    startPrice: [100, [Validators.required, Validators.min(1)]],
-    bidStep: [10, [Validators.required, Validators.min(1)]],
-    reservePrice: [null as number | null],
-    buyNowPrice: [null as number | null],
-    startsAtLocal: [''],
-    endsAtLocal: [''],
-    durationHours: [24, [Validators.required]],
-    softCloseEnabled: [true]
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      title: ['', [trimmedRequired, trimmedMinLength(3), trimmedMaxLength(200)]],
+      description: ['', [trimmedRequired, trimmedMinLength(10), trimmedMaxLength(5000)]],
+      categoryId: ['', [Validators.required]],
+      itemCondition: ['LikeNew', [Validators.required]],
+      startPrice: [
+        100,
+        [Validators.required, Validators.min(1), Validators.max(1_000_000_000), maxDecimalPlacesValidator(2)]
+      ],
+      bidStep: [
+        10,
+        [Validators.required, Validators.min(1), Validators.max(1_000_000_000), maxDecimalPlacesValidator(2)]
+      ],
+      reservePrice: [null as number | null, [Validators.max(1_000_000_000), maxDecimalPlacesValidator(2)]],
+      buyNowPrice: [null as number | null, [Validators.max(1_000_000_000), maxDecimalPlacesValidator(2)]],
+      startsAtLocal: [''],
+      endsAtLocal: [''],
+      durationHours: [24, [Validators.required]],
+      softCloseEnabled: [true]
+    },
+    { validators: [lotPricingAndScheduleValidator] }
+  );
 
   ngOnInit(): void {
     this.api.getCategories().subscribe((cats) => {
@@ -345,12 +420,77 @@ export class CreateLotComponent implements OnInit, OnDestroy {
   }
 
   addAttributeRow(): void {
+    if (this.attributes.length >= MAX_ATTRIBUTES) {
+      this.attributesError.set(this.i18n.t('validation.tooManyAttributes'));
+      return;
+    }
     this.attributes.push({ key: '', value: '' });
+    this.validateAttributes();
+  }
+
+  removeAttributeRow(index: number): void {
+    this.attributes.splice(index, 1);
+    this.validateAttributes();
+  }
+
+  onAttributeChange(): void {
+    this.validateAttributes();
+  }
+
+  formGroupErrors(): string[] {
+    if (!this.form.errors || (!this.form.dirty && !this.form.touched)) {
+      return [];
+    }
+
+    const mappedControls: Record<string, AbstractControl> = {
+      reserveBelowStart: this.form.controls.reservePrice,
+      buyNowBelowStart: this.form.controls.buyNowPrice,
+      buyNowBelowReserve: this.form.controls.buyNowPrice,
+      endsBeforeStart: this.form.controls.endsAtLocal,
+      endsInPast: this.form.controls.endsAtLocal
+    };
+
+    const messages: string[] = [];
+    for (const [key, val] of Object.entries(this.form.errors)) {
+      const msg =
+        key === 'server' && typeof val === 'string' && val.trim().length > 0
+          ? val
+          : (() => {
+              const translated = this.i18n.t(`validation.${key}`);
+              return translated !== `validation.${key}` ? translated : this.i18n.t('common.errorGeneric');
+            })();
+
+      const ctrl = mappedControls[key];
+      if (
+        ctrl &&
+        (ctrl.dirty || ctrl.touched) &&
+        resolveValidationMessage(ctrl, this.i18n) === msg
+      ) {
+        continue;
+      }
+      messages.push(msg);
+    }
+
+    return messages;
   }
 
   onFilesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.setSelectedFiles(Array.from(input.files ?? []));
+    const files = Array.from(input.files ?? []);
+    if (files.length > 0) {
+      this.setSelectedFiles(files);
+    }
+    input.value = '';
+  }
+
+  removeSelectedFile(index: number): void {
+    const currentPreviews = this.previews();
+    if (currentPreviews[index]) {
+      URL.revokeObjectURL(currentPreviews[index]);
+    }
+    this.selectedFiles = this.selectedFiles.filter((_, idx) => idx !== index);
+    this.previews.set(currentPreviews.filter((_, idx) => idx !== index));
+    this.uploadError.set(null);
   }
 
   onDragOver(event: DragEvent): void {
@@ -383,7 +523,9 @@ export class CreateLotComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
-    if (this.form.invalid || this.submitting()) return;
+    this.form.markAllAsTouched();
+    const attrsValid = this.validateAttributes();
+    if (this.form.invalid || !attrsValid || this.uploadError() || this.submitting()) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
 
@@ -438,14 +580,78 @@ export class CreateLotComponent implements OnInit, OnDestroy {
           void this.router.navigate(['/lots', lot.id]);
         },
         error: (err: HttpErrorResponse) => {
-          const problem = err.error as ApiProblemDetails | undefined;
-          this.errorMessage.set(problem?.detail || this.i18n.t('common.errorGeneric'));
+          const serverMessage = applyServerValidationErrors(this.form, err);
+          this.errorMessage.set(serverMessage || this.i18n.t('common.errorGeneric'));
           this.submitting.set(false);
         }
       });
   }
 
+  private validateAttributes(): boolean {
+    if (this.attributes.length > MAX_ATTRIBUTES) {
+      this.attributesError.set(this.i18n.t('validation.tooManyAttributes'));
+      return false;
+    }
+
+    const seenKeys = new Set<string>();
+    for (const row of this.attributes) {
+      const key = row.key.trim();
+      const value = row.value.trim();
+
+      if (key.length === 0 && value.length === 0) {
+        continue;
+      }
+
+      if (
+        key.length === 0 ||
+        value.length === 0 ||
+        key.length > MAX_ATTRIBUTE_KEY_LENGTH ||
+        value.length > MAX_ATTRIBUTE_VALUE_LENGTH
+      ) {
+        this.attributesError.set(this.i18n.t('validation.invalidAttributes'));
+        return false;
+      }
+
+      const normalizedKey = key.toLowerCase();
+      if (seenKeys.has(normalizedKey)) {
+        this.attributesError.set(this.i18n.t('validation.duplicateAttributeKey'));
+        return false;
+      }
+      seenKeys.add(normalizedKey);
+    }
+
+    this.attributesError.set(null);
+    return true;
+  }
+
   private setSelectedFiles(files: File[]): void {
+    if (this.existingImages().length + files.length > MAX_IMAGES_PER_LOT) {
+      this.uploadError.set(this.i18n.t('validation.tooManyImages'));
+      return;
+    }
+
+    let totalBytes = 0;
+    for (const file of files) {
+      const hasAllowedExt = ALLOWED_IMAGE_EXTENSION_REGEX.test(file.name);
+      const hasAllowedMime =
+        !file.type || ALLOWED_IMAGE_MIME_TYPES.has(file.type.toLowerCase());
+      if (!hasAllowedExt || !hasAllowedMime) {
+        this.uploadError.set(this.i18n.t('validation.invalidFileType'));
+        return;
+      }
+      if (file.size > MAX_IMAGE_FILE_BYTES) {
+        this.uploadError.set(this.i18n.t('validation.fileTooLarge'));
+        return;
+      }
+      totalBytes += file.size;
+    }
+
+    if (totalBytes > MAX_TOTAL_UPLOAD_BYTES) {
+      this.uploadError.set(this.i18n.t('validation.totalUploadTooLarge'));
+      return;
+    }
+
+    this.uploadError.set(null);
     this.revokePreviews();
     this.selectedFiles = files;
     this.previews.set(files.map((f) => URL.createObjectURL(f)));

@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, takeUntil } from 'rxjs';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { CategoryDto, LotSummaryDto } from '../../core/models/api.models';
+import { ApiProblemDetails, CategoryDto, LotSummaryDto } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
 
@@ -91,29 +92,34 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
               </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="mb-1.5 block text-xs font-semibold text-[#171614]">
-                  {{ 'catalog.minPrice' | translate }}
-                </label>
-                <input
-                  type="number"
-                  [(ngModel)]="minPrice"
-                  (ngModelChange)="onFilterChange()"
-                  class="w-full rounded-sm border border-[#D6D0C4] bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
-                />
+            <div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="mb-1.5 block text-xs font-semibold text-[#171614]">
+                    {{ 'catalog.minPrice' | translate }}
+                  </label>
+                  <input
+                    type="number"
+                    [(ngModel)]="minPrice"
+                    (ngModelChange)="onFilterChange()"
+                    class="w-full rounded-sm border border-[#D6D0C4] bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="mb-1.5 block text-xs font-semibold text-[#171614]">
+                    {{ 'catalog.maxPrice' | translate }}
+                  </label>
+                  <input
+                    type="number"
+                    [(ngModel)]="maxPrice"
+                    (ngModelChange)="onFilterChange()"
+                    class="w-full rounded-sm border border-[#D6D0C4] bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
+                  />
+                </div>
               </div>
-              <div>
-                <label class="mb-1.5 block text-xs font-semibold text-[#171614]">
-                  {{ 'catalog.maxPrice' | translate }}
-                </label>
-                <input
-                  type="number"
-                  [(ngModel)]="maxPrice"
-                  (ngModelChange)="onFilterChange()"
-                  class="w-full rounded-sm border border-[#D6D0C4] bg-white px-2.5 py-1.5 font-mono text-sm tabular-nums focus:border-[#14532D] focus:outline-none"
-                />
-              </div>
+              @if (priceRangeError()) {
+                <p class="mt-1.5 text-xs text-[#991B1B]" role="alert">{{ priceRangeError() }}</p>
+              }
             </div>
 
             <div>
@@ -147,13 +153,19 @@ import { LotCardComponent } from '../../shared/lot-card/lot-card.component';
         </aside>
 
         <main class="lg:col-span-9">
+          @if (loadError()) {
+            <div class="mb-4 rounded-sm border border-[#9A3412]/30 bg-[#FEF2F2] px-4 py-3 text-sm text-[#9A3412]" role="alert">
+              {{ loadError() }}
+            </div>
+          }
+
           @if (loading()) {
             <div class="py-12 text-center text-sm text-[#6B655D]">{{ 'common.loading' | translate }}</div>
-          } @else if (lots().length === 0) {
+          } @else if (lots().length === 0 && !loadError()) {
             <div class="border-b border-[#E5E0D8] py-16 text-center text-sm text-[#6B655D]">
               {{ 'home.emptyLots' | translate }}
             </div>
-          } @else {
+          } @else if (lots().length > 0) {
             <div class="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
               @for (lot of lots(); track lot.id; let idx = $index) {
                 <app-lot-card [lot]="lot" [index]="(page - 1) * 12 + idx + 1" />
@@ -203,6 +215,8 @@ export class CatalogComponent implements OnInit, OnDestroy {
   readonly totalPages = signal(1);
   readonly loading = signal(true);
   readonly filtersOpen = signal(false);
+  readonly priceRangeError = signal<string | null>(null);
+  readonly loadError = signal<string | null>(null);
 
   search = '';
   categoryId = '';
@@ -249,6 +263,8 @@ export class CatalogComponent implements OnInit, OnDestroy {
     this.statusUnsold = false;
     this.statusEnded = false;
     this.page = 1;
+    this.priceRangeError.set(null);
+    this.loadError.set(null);
     this.loadLots();
   }
 
@@ -257,7 +273,33 @@ export class CatalogComponent implements OnInit, OnDestroy {
     this.loadLots();
   }
 
+  private validatePriceRange(): boolean {
+    const rawMin = this.minPrice as number | string | null | undefined;
+    const rawMax = this.maxPrice as number | string | null | undefined;
+    const min = rawMin === null || rawMin === undefined || rawMin === '' ? null : Number(rawMin);
+    const max = rawMax === null || rawMax === undefined || rawMax === '' ? null : Number(rawMax);
+
+    if ((min !== null && (!Number.isFinite(min) || min < 0)) || (max !== null && (!Number.isFinite(max) || max < 0))) {
+      this.priceRangeError.set(this.i18n.t('validation.min', { min: 0 }));
+      return false;
+    }
+
+    if (min !== null && max !== null && min > max) {
+      this.priceRangeError.set(this.i18n.t('validation.invalidPriceRange'));
+      return false;
+    }
+
+    this.priceRangeError.set(null);
+    return true;
+  }
+
   private loadLots(): void {
+    if (!this.validatePriceRange()) {
+      this.loading.set(false);
+      return;
+    }
+
+    this.loadError.set(null);
     this.loading.set(true);
     const statuses: string[] = [];
     if (this.statusActive) statuses.push('Active');
@@ -282,9 +324,14 @@ export class CatalogComponent implements OnInit, OnDestroy {
           this.lots.set(res.items);
           this.totalCount.set(res.totalCount);
           this.totalPages.set(Math.max(1, res.totalPages));
+          this.loadError.set(null);
           this.loading.set(false);
         },
-        error: () => this.loading.set(false)
+        error: (err: HttpErrorResponse) => {
+          const problem = err?.error as ApiProblemDetails | undefined;
+          this.loadError.set(problem?.detail || this.i18n.t('common.errorGeneric'));
+          this.loading.set(false);
+        }
       });
   }
 }
