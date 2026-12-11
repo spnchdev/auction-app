@@ -22,7 +22,7 @@ public sealed class Invoice : Entity
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? PaidAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
-    public uint Version { get; private set; }
+    public uint Version { get; init; }
     public Shipment? Shipment { get; private set; }
     public IReadOnlyCollection<PaymentTransaction> Transactions => _transactions;
 

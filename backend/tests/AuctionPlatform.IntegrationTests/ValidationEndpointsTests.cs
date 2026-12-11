@@ -119,7 +119,7 @@ public sealed class ValidationEndpointsTests
         buyNowRes.StatusCode.Should().Be(HttpStatusCode.OK);
         var buyNow = (await buyNowRes.Content.ReadFromJsonAsync<BuyNowResponse>())!;
         buyNow.InvoiceId.Should().NotBeNull();
-        var invoiceId = buyNow.InvoiceId!.Value;
+        var invoiceId = buyNow.InvoiceId.Value;
 
         var invalidLuhnRes = await buyer.PostAsJsonAsync(
             $"/api/v1/invoices/{invoiceId}/pay",
@@ -161,7 +161,7 @@ public sealed class ValidationEndpointsTests
     {
         var categories = await client.GetFromJsonAsync<List<CategoryDto>>("/api/v1/categories");
         categories.Should().NotBeNullOrEmpty();
-        return categories![0].Id;
+        return categories[0].Id;
     }
 
     private static async Task AssertValidationProblemAsync(HttpResponseMessage response, params string[] expectedErrorKeys)

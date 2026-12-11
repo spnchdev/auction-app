@@ -11,7 +11,7 @@ public sealed class Lot : Entity
 
     public Guid SellerId { get; private set; }
     public Guid CategoryId { get; private set; }
-    public Category? Category { get; private set; }
+    public Category? Category { get; init; }
     public Guid? CurrentWinnerId { get; private set; }
     public string Title { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
@@ -30,7 +30,7 @@ public sealed class Lot : Entity
     public DateTimeOffset StartsAt { get; private set; }
     public DateTimeOffset EndsAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
-    public uint Version { get; private set; }
+    public uint Version { get; init; }
     public IReadOnlyCollection<LotImage> Images => _images;
 
     public decimal MinNextBid => CurrentWinnerId is null ? StartPrice : CurrentPrice + BidStep;

@@ -125,9 +125,14 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
 
 /// <summary>
 /// Entry point marker for WebApplicationFactory integration tests.
 /// </summary>
-public partial class Program;
+public partial class Program
+{
+    protected Program()
+    {
+    }
+}

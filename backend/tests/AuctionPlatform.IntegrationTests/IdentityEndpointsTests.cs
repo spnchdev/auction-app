@@ -33,7 +33,7 @@ public sealed class IdentityEndpointsTests
         loginRes.StatusCode.Should().Be(HttpStatusCode.OK);
         var login = await loginRes.Content.ReadFromJsonAsync<LoginResponse>();
         login.Should().NotBeNull();
-        login!.AccessToken.Should().NotBeNullOrWhiteSpace();
+        login.AccessToken.Should().NotBeNullOrWhiteSpace();
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
 

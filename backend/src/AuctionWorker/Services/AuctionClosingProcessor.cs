@@ -108,9 +108,9 @@ public sealed class AuctionClosingProcessor
             await _catalogDb.SaveChangesAsync(ct);
             return true;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex)
         {
-            _logger.LogInformation("Concurrency conflict closing lot {LotId}; skipping.", lot.Id);
+            _logger.LogInformation(ex, "Concurrency conflict closing lot {LotId}; skipping.", lot.Id);
             _catalogDb.Entry(lot).State = EntityState.Detached;
             return false;
         }

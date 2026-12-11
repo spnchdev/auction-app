@@ -70,7 +70,7 @@ public sealed class LotsController : ControllerBase
 
     [Authorize]
     [HttpPost("{id:guid}/images")]
-    [RequestSizeLimit(26_214_400)]
+    [RequestSizeLimit(8_388_608)]
     [ProducesResponseType(typeof(IReadOnlyList<LotImageDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> UploadImages(
         Guid id,

@@ -15,7 +15,7 @@ public sealed class User : Entity
     public decimal HeldBalance { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
-    public uint Version { get; private set; }
+    public uint Version { get; init; }
 
     private User()
     {

@@ -99,7 +99,7 @@ internal sealed class WalletHoldService : IWalletHoldService
         Func<User, WalletTransaction> operation,
         CancellationToken ct)
     {
-        for (var attempt = 1; ; attempt++)
+        for (var attempt = 1; attempt <= MaxConcurrencyRetries; attempt++)
         {
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
                 ?? throw new DomainException("User not found.", ErrorCodes.NotFound, 404);

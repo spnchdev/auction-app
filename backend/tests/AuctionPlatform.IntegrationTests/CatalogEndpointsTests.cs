@@ -25,7 +25,7 @@ public sealed class CatalogEndpointsTests
         var categories = await client.GetFromJsonAsync<List<CategoryDto>>("/api/v1/categories");
 
         categories.Should().NotBeNull();
-        categories!.Should().HaveCount(7);
+        categories.Should().HaveCount(7);
         categories.Should().Contain(c => c.Slug == "electronics" && c.NameUk == "Електроніка");
     }
 
@@ -55,7 +55,7 @@ public sealed class CatalogEndpointsTests
         createRes.StatusCode.Should().Be(HttpStatusCode.Created);
         var created = await createRes.Content.ReadFromJsonAsync<LotDetailDto>();
         created.Should().NotBeNull();
-        created!.Status.Should().Be("Active");
+        created.Status.Should().Be("Active");
 
         // Valid PNG upload
         byte[] validPng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
@@ -68,7 +68,7 @@ public sealed class CatalogEndpointsTests
             var uploaded = await uploadRes.Content.ReadFromJsonAsync<List<LotImageDto>>();
             uploaded.Should().HaveCount(1);
 
-            var staticFileRes = await sellerClient.GetAsync(uploaded![0].Url);
+            var staticFileRes = await sellerClient.GetAsync(uploaded[0].Url);
             staticFileRes.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 

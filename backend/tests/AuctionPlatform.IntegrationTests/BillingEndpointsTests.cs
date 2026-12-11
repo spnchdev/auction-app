@@ -47,7 +47,7 @@ public sealed class BillingEndpointsTests
         buyNowRes.StatusCode.Should().Be(HttpStatusCode.OK);
         var buyNow = (await buyNowRes.Content.ReadFromJsonAsync<BuyNowResponse>())!;
         buyNow.InvoiceId.Should().NotBeNull();
-        var invoiceId = buyNow.InvoiceId!.Value;
+        var invoiceId = buyNow.InvoiceId.Value;
 
         var buyerInvoices = await buyer.Client.GetFromJsonAsync<List<InvoiceSummaryDto>>("/api/v1/invoices");
         buyerInvoices!.Should().ContainSingle(i => i.Id == invoiceId && i.TotalAmount == 525m && i.PlatformFee == 25m);
@@ -112,7 +112,8 @@ public sealed class BillingEndpointsTests
 
         var buyNow = (await (await buyer.Client.PostAsync($"/api/v1/lots/{lot.Id}/buy-now", null))
             .Content.ReadFromJsonAsync<BuyNowResponse>())!;
-        var invoiceId = buyNow.InvoiceId!.Value;
+        buyNow.InvoiceId.Should().NotBeNull();
+        var invoiceId = buyNow.InvoiceId.Value;
 
         await buyer.Client.PostAsJsonAsync(
             $"/api/v1/invoices/{invoiceId}/pay",

@@ -37,4 +37,4 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapHub<AuctionHub>("/hubs/auction");
 
-app.Run();
+await app.RunAsync();

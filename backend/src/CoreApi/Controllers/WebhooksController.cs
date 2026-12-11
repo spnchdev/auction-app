@@ -22,11 +22,12 @@ public sealed class WebhooksController : ControllerBase
     [ProducesResponseType(typeof(PaymentWebhookResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> ReceivePaymentWebhook(
         [FromBody] PaymentWebhookRequest request,
+        [FromHeader(Name = "X-Gateway-Signature")] string? headerSignature,
         CancellationToken ct)
     {
         var signature = !string.IsNullOrWhiteSpace(request.Signature)
             ? request.Signature
-            : Request.Headers["X-Gateway-Signature"].ToString();
+            : headerSignature ?? string.Empty;
 
         return Ok(await _billingService.ProcessPaymentWebhookAsync(request with { Signature = signature }, ct));
     }
