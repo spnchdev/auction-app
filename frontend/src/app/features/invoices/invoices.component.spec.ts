@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { InvoiceDetailDto, InvoiceSummaryDto } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -134,5 +135,47 @@ describe('InvoicesComponent', () => {
     expect(apiSpy.getInvoiceById).toHaveBeenCalledWith('inv-2');
     expect(host.textContent).toContain('NP-99887766');
     expect(host.textContent).toContain('Ship insured via Nova Poshta to Kyiv.');
+  });
+
+  it('validates shipment form, submits tracking number, and handles errors', () => {
+    apiSpy.shipInvoice.and.returnValue(of(sampleDetail));
+    const fixture = TestBed.createComponent(InvoicesComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    comp.openShipModal('inv-2');
+    comp.carrier = '';
+    comp.trackingNumber = '!';
+    comp.submitShipment('inv-2');
+    expect(comp.carrierError()).not.toBeNull();
+    expect(comp.trackingError()).not.toBeNull();
+    expect(apiSpy.shipInvoice).not.toHaveBeenCalled();
+
+    comp.carrier = 'Nova Poshta';
+    comp.trackingNumber = 'UA20450981234';
+    comp.submitShipment('inv-2');
+    expect(apiSpy.shipInvoice).toHaveBeenCalledWith('inv-2', 'Nova Poshta', 'UA20450981234');
+    expect(toastSpy.show).toHaveBeenCalled();
+  });
+
+  it('confirms delivery and handles API error on confirmation', () => {
+    apiSpy.confirmDelivery.and.returnValue(of(sampleDetail));
+    const fixture = TestBed.createComponent(InvoicesComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    comp.confirmDelivery('inv-3');
+    expect(apiSpy.confirmDelivery).toHaveBeenCalledWith('inv-3');
+    expect(authSpy.refreshProfile).toHaveBeenCalled();
+
+    apiSpy.confirmDelivery.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { detail: 'Already completed' } }))
+    );
+    comp.confirmDelivery('inv-3');
+    expect(toastSpy.show).toHaveBeenCalledWith('Already completed', 'error');
+
+    expect(comp.statusClass('Completed')).toContain('emerald');
+    expect(comp.statusClass('Shipped')).toContain('amber');
+    expect(comp.statusClass('Unpaid')).toContain('red');
   });
 });

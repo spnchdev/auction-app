@@ -29,19 +29,21 @@ internal static class LotValidationRules
         var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (rawKey, rawValue) in attributes)
         {
-            var key = rawKey?.Trim() ?? string.Empty;
-            var value = rawValue?.Trim() ?? string.Empty;
-            if (key.Length is < 1 or > 60 || value.Length is < 1 or > 300)
-            {
-                return false;
-            }
-
-            if (!seenKeys.Add(key))
+            if (!IsValidAttributeEntry(rawKey, rawValue, seenKeys))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private static bool IsValidAttributeEntry(string? rawKey, string? rawValue, HashSet<string> seenKeys)
+    {
+        var key = rawKey?.Trim() ?? string.Empty;
+        var value = rawValue?.Trim() ?? string.Empty;
+        return key.Length is >= 1 and <= 60
+               && value.Length is >= 1 and <= 300
+               && seenKeys.Add(key);
     }
 }
