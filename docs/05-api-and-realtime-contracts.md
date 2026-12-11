@@ -60,9 +60,12 @@ All `4xx`/`5xx` responses return `ProblemDetails`:
 | `GET` | `/categories` | Public | — | `200`: `[{ id, slug, nameEn, nameUk }]` |
 | `GET` | `/lots` | Public | `?search=&categoryId=&status=Active,Scheduled&minPrice=&maxPrice=&sortBy=popularity\|priceAsc\|priceDesc\|endingSoon\|newest&page=1&pageSize=12` | `200`: `{ items, page, pageSize, totalCount, totalPages, serverTimeUtc }` |
 | `GET` | `/lots/hot` | Public | `?limit=4` | `200`: `{ items: LotSummaryDto[], serverTimeUtc }` |
-| `GET` | `/lots/{id}` | Public | — | `200`: `LotDetailDto` (increments `views_count`, includes `serverTimeUtc`, `minNextBid`, `images[]`, `attributes`) |
+| `GET` | `/lots/{id}` | Public | `?trackView=true` | `200`: `LotDetailDto` (optionally increments `views_count`, includes `serverTimeUtc`, `minNextBid`, `images[]`, `attributes`) |
 | `POST` | `/lots` | Bearer | `{ title, description, categoryId, itemCondition, attributes?, startPrice, bidStep, reservePrice?, buyNowPrice?, startsAt?, endsAt, softCloseEnabled }` | `201`: `LotDetailDto` |
+| `PUT` | `/lots/{id}` | Bearer (Seller) | `{ title, description, categoryId, itemCondition, attributes?, startPrice, bidStep, reservePrice?, buyNowPrice?, startsAt?, endsAt, softCloseEnabled }` | `200`: updated `LotDetailDto` (allowed while `Scheduled` or 0-bid `Active`) |
+| `DELETE` | `/lots/{id}` | Bearer (Seller) | — | `204 No Content` (cancels lot while `Scheduled` or 0-bid `Active`) |
 | `POST` | `/lots/{id}/images` | Bearer (Seller) | `multipart/form-data` (`files[]`, max 5 MB each, `.jpg/.jpeg/.png/.webp`) | `201`: `LotImageDto[]` |
+| `DELETE` | `/lots/{id}/images/{imageId}` | Bearer (Seller) | — | `204 No Content` |
 | `GET` | `/profile/lots` | Bearer | `?page=1&pageSize=20` | `200`: paginated seller's lots |
 
 ### 2.3 Bidding & Proxy Bidding (`Bidding` Module)
